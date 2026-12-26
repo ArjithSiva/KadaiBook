@@ -1,11 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Check, Copy, Download, ExternalLink, Globe, LogOut, Save, Share, Shield, SunMedium, UserPlus } from 'lucide-react';
+import { Check, Copy, Database, Download, ExternalLink, Globe, LogOut, Save, Share, Shield, SunMedium, UserPlus, Volume2 } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { LogoutDialog, useSignOutWithGuard } from '@/features/auth/useSignOutWithGuard';
 import { usePwaInstall } from '@/features/pwa/usePwaInstall';
 import { useI18n } from '@/i18n/useI18n';
 import { useTheme, type ThemePreference } from '@/lib/theme';
 import { useWakeLockPreference } from '@/lib/useWakeLock';
+import {
+  requestPersistentStorage,
+  type StorageRetentionStatus,
+} from '@/lib/pwaRetention';
+import { readSoundEnabled, setSoundEnabled, sound } from '@/lib/sound';
 import { getDeviceCode, setDeviceCode } from '@/lib/device';
 import { getSupabaseClient } from '@/lib/supabase';
 import { buildCsv, downloadCsv, paiseToCsvRupees } from '@/lib/csv';
@@ -29,6 +34,18 @@ export function SettingsPage() {
   const pwa = usePwaInstall();
   const wakeLock = useWakeLockPreference();
   const [iosGuideOpen, setIosGuideOpen] = useState(false);
+  const [soundEnabled, setSoundEnabledState] = useState<boolean>(readSoundEnabled);
+  const [storageStatus, setStorageStatus] = useState<StorageRetentionStatus>('standard');
+
+  useEffect(() => {
+    void requestPersistentStorage().then(setStorageStatus);
+  }, []);
+
+  const handleToggleSound = (next: boolean) => {
+    setSoundEnabled(next);
+    setSoundEnabledState(next);
+    if (next) sound.beepAdd();
+  };
 
   const [name, setName] = useState(shop?.name ?? '');
   const [upiId, setUpiId] = useState(shop?.upi_id ?? '');
@@ -361,6 +378,41 @@ export function SettingsPage() {
               />
             </div>
           )}
+
+          <div className="flex min-h-10 items-center justify-between gap-3 text-sm font-semibold">
+            <label htmlFor="sound-cues-switch" className="inline-flex cursor-pointer items-center gap-2">
+              <Volume2 className="h-4 w-4 text-primary" aria-hidden="true" />
+              <span>{t.pwa.soundCuesLabel}</span>
+            </label>
+            <Switch
+              id="sound-cues-switch"
+              checked={soundEnabled}
+              onCheckedChange={handleToggleSound}
+              aria-label={t.pwa.soundCuesLabel}
+            />
+          </div>
+
+          <div className="flex min-h-10 items-center justify-between gap-3 text-sm font-semibold">
+            <span className="inline-flex items-center gap-2">
+              <Database className="h-4 w-4 text-primary" aria-hidden="true" />
+              <span>{t.pwa.offlineStorageLabel}</span>
+            </span>
+            <Badge
+              variant={
+                storageStatus === 'persisted'
+                  ? 'ok'
+                  : storageStatus === 'standard'
+                    ? 'warn'
+                    : 'default'
+              }
+            >
+              {storageStatus === 'persisted'
+                ? t.pwa.storageProtected
+                : storageStatus === 'standard'
+                  ? t.pwa.storageStandard
+                  : t.pwa.storageUnsupported}
+            </Badge>
+          </div>
 
           {!pwa.isInstalled && (pwa.canPromptInstall || pwa.isIosSafari) && (
             <div className="flex items-center justify-between gap-2 rounded-lg border border-primary/35 bg-kb-ok-surface p-3">

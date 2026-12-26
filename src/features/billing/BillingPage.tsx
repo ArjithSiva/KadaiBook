@@ -9,15 +9,19 @@ import {
   MessageCircle,
   Mic,
   Minus,
+  PauseCircle,
   Plus,
   Printer,
   QrCode,
   ReceiptText,
+  RotateCcw,
   Scale,
   ScanBarcode,
   Search,
+  Share2,
   Split,
   Trash2,
+  Undo2,
   UserPlus,
   UserRound,
 } from 'lucide-react';
@@ -36,10 +40,12 @@ import {
   type PaymentSplit,
 } from '@/lib/money';
 import { getDeviceCode, nextBillNumber } from '@/lib/device';
-import { offlineDb } from '@/lib/db';
+import { offlineDb, type HeldBillEntry } from '@/lib/db';
 import { enqueueOutbox, isNetworkError, syncOutboxNow } from '@/lib/sync';
 import { haptics } from '@/lib/haptics';
+import { sound } from '@/lib/sound';
 import { useWakeLock } from '@/lib/useWakeLock';
+import { shareReceipt, type ReceiptShareItem } from '@/lib/receiptShare';
 import { buildWhatsAppBillUrl } from '@/lib/whatsapp';
 import type { Database, Json } from '@/lib/database.types';
 import { PullToRefresh } from '@/components/PullToRefresh';
@@ -78,6 +84,14 @@ type PayChoice = 'cash' | 'upi' | 'credit' | 'split';
 interface CompletedBillInfo {
   bill: BillRow;
   waUrl: string;
+  items: ReceiptShareItem[];
+  paymentSummary: string;
+  customerPhone?: string | null | undefined;
+}
+
+interface UndoState {
+  message: string;
+  restore: () => void;
 }
 
 export function BillingPage() {
@@ -126,13 +140,65 @@ export function BillingPage() {
   const [voidReason, setVoidReason] = useState('');
   const [voiding, setVoiding] = useState(false);
 
+  // Stock map for subtle out-of-stock cue on favourite chips (never blocks billing)
+  const [stockMap, setStockMap] = useState<Map<string, number>>(() => new Map());
+
+  // Hold / Park bill queue (persisted in Dexie v2 heldBills)
+  const [heldBills, setHeldBills] = useState<HeldBillEntry[]>([]);
+  const [holdSheetOpen, setHoldSheetOpen] = useState(false);
+  const [heldListOpen, setHeldListOpen] = useState(false);
+  const [holdNote, setHoldNote] = useState('');
+
+  // Undo snackbar (4s auto-dismiss) + lightweight status toast
+  const [undoState, setUndoState] = useState<UndoState | null>(null);
+  const undoTimerRef = useRef<number | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToastMsg(null), 2600);
+  }, []);
+
+  const showUndo = useCallback((message: string, restore: () => void) => {
+    setUndoState({ message, restore });
+    if (undoTimerRef.current !== null) window.clearTimeout(undoTimerRef.current);
+    undoTimerRef.current = window.setTimeout(() => setUndoState(null), 4000);
+  }, []);
+
+  const loadHeldBills = useCallback(async () => {
+    if (!membership) return;
+    try {
+      const list = await offlineDb.heldBills
+        .where('shop_id')
+        .equals(membership.shopId)
+        .reverse()
+        .sortBy('created_at');
+      setHeldBills(list);
+    } catch {
+      // Ignore Dexie read errors
+    }
+  }, [membership]);
+
+  useEffect(() => {
+    void loadHeldBills();
+  }, [loadHeldBills]);
+
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current !== null) window.clearTimeout(undoTimerRef.current);
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
   const loadData = useCallback(async () => {
     if (!membership) return;
     setLoading(true);
     try {
       if (navigator.onLine) {
         const supabase = getSupabaseClient();
-        const [prodRes, custRes, billRes] = await Promise.all([
+        const [prodRes, custRes, billRes, stockRes] = await Promise.all([
           supabase
             .from('products')
             .select('*')
@@ -151,6 +217,10 @@ export function BillingPage() {
             .eq('shop_id', membership.shopId)
             .order('billed_at', { ascending: false })
             .limit(20),
+          supabase
+            .from('product_stock_summary')
+            .select('product_id, stock_qty')
+            .eq('shop_id', membership.shopId),
         ]);
         if (prodRes.error) throw prodRes.error;
         if (custRes.error) throw custRes.error;
@@ -159,10 +229,16 @@ export function BillingPage() {
         setCustomers(custRes.data ?? []);
         setRecentBills(billRes.data ?? []);
 
+        const nextStock = new Map<string, number>();
+        for (const row of stockRes.data ?? []) {
+          if (row.product_id) nextStock.set(row.product_id, Number(row.stock_qty ?? 0));
+        }
+        setStockMap(nextStock);
+
         // Refresh offline Dexie cache silently for airplane-mode billing
         if (prodRes.data && prodRes.data.length > 0) {
           await offlineDb.products.bulkPut(
-            prodRes.data.map((p) => ({ ...p, stock_qty: 0 }))
+            prodRes.data.map((p) => ({ ...p, stock_qty: nextStock.get(p.id) ?? 0 }))
           );
         }
         if (custRes.data && custRes.data.length > 0) {
@@ -177,6 +253,9 @@ export function BillingPage() {
         ]);
         setProducts(cachedProds);
         setCustomers(cachedCusts);
+        const offlineStock = new Map<string, number>();
+        for (const p of cachedProds) offlineStock.set(p.id, Number(p.stock_qty ?? 0));
+        setStockMap(offlineStock);
       }
     } catch (err) {
       // Fallback to Dexie cache if offline/network dropped mid-request
@@ -187,6 +266,9 @@ export function BillingPage() {
       if (cachedProds.length > 0) {
         setProducts(cachedProds);
         setCustomers(cachedCusts);
+        const offlineStock = new Map<string, number>();
+        for (const p of cachedProds) offlineStock.set(p.id, Number(p.stock_qty ?? 0));
+        setStockMap(offlineStock);
       } else {
         setError(err instanceof Error ? err.message : 'Failed to load billing data');
       }
@@ -216,6 +298,7 @@ export function BillingPage() {
 
   const addProduct = (product: ProductRow) => {
     haptics.tap();
+    sound.beepAdd();
     setCompleted(null);
     setError(null);
     setCart((prev) => {
@@ -245,13 +328,39 @@ export function BillingPage() {
   const updateCartQty = (productId: string, nextQty: number) => {
     haptics.step();
     setCart((prev) => {
-      if (nextQty <= 0) return prev.filter((x) => x.product.id !== productId);
+      if (nextQty <= 0) {
+        const removed = prev.find((x) => x.product.id === productId);
+        if (removed) {
+          const snapshot = prev;
+          const displayName =
+            locale === 'ta' && removed.product.name_ta
+              ? removed.product.name_ta
+              : removed.product.name;
+          showUndo(
+            t.screens.billing.removedItem.replace('{name}', displayName),
+            () => setCart(snapshot)
+          );
+        }
+        return prev.filter((x) => x.product.id !== productId);
+      }
       return prev.map((x) =>
         x.product.id === productId
           ? { ...x, qty: Math.round(nextQty * 1000) / 1000 }
           : x
       );
     });
+  };
+
+  const handleClearCart = () => {
+    if (cart.length === 0) return;
+    haptics.tap();
+    const snapshot = cart;
+    const count = cart.length;
+    setCart([]);
+    showUndo(
+      t.screens.billing.clearedCart.replace('{count}', String(count)),
+      () => setCart(snapshot)
+    );
   };
 
   const lineItems = useMemo(
@@ -407,24 +516,33 @@ export function BillingPage() {
           created_at: payload.billed_at,
         };
         const selectedCust = customers.find((c) => c.id === customerId);
+        const paymentSummary = payments
+          .map((p) => `${p.mode.toUpperCase()} ${formatPaise(p.amountPaise)}`)
+          .join(', ');
+        const shareItems: ReceiptShareItem[] = lineItems.map((l) => ({
+          name: locale === 'ta' && l.product.name_ta ? l.product.name_ta : l.product.name,
+          qty: l.qty,
+          unit: l.product.unit,
+          lineTotalPaise: l.lineTotalPaise,
+        }));
         const waUrl = buildWhatsAppBillUrl({
           shopName: shop.name,
           billNumber,
           totalPaise,
           discountPaise,
           customerPhone: selectedCust?.phone,
-          paymentSummary: payments
-            .map((p) => `${p.mode.toUpperCase()} ${formatPaise(p.amountPaise)}`)
-            .join(', '),
-          items: lineItems.map((l) => ({
-            name: locale === 'ta' && l.product.name_ta ? l.product.name_ta : l.product.name,
-            qty: l.qty,
-            unit: l.product.unit,
-            lineTotalPaise: l.lineTotalPaise,
-          })),
+          paymentSummary,
+          items: shareItems,
         });
-        setCompleted({ bill: offlineBill, waUrl });
+        setCompleted({
+          bill: offlineBill,
+          waUrl,
+          items: shareItems,
+          paymentSummary,
+          customerPhone: selectedCust?.phone,
+        });
         haptics.success();
+        sound.beepPaid();
         setCart([]);
         setDiscountMode('none');
         setDiscountVal('');
@@ -448,25 +566,34 @@ export function BillingPage() {
         if (rpcErr) throw rpcErr;
 
         const selectedCust = customers.find((c) => c.id === customerId);
+        const paymentSummary = payments
+          .map((p) => `${p.mode.toUpperCase()} ${formatPaise(p.amountPaise)}`)
+          .join(', ');
+        const shareItems: ReceiptShareItem[] = lineItems.map((l) => ({
+          name: locale === 'ta' && l.product.name_ta ? l.product.name_ta : l.product.name,
+          qty: l.qty,
+          unit: l.product.unit,
+          lineTotalPaise: l.lineTotalPaise,
+        }));
         const waUrl = buildWhatsAppBillUrl({
           shopName: shop.name,
           billNumber: savedBill.number,
           totalPaise: savedBill.total_paise,
           discountPaise: savedBill.discount_paise,
           customerPhone: selectedCust?.phone,
-          paymentSummary: payments
-            .map((p) => `${p.mode.toUpperCase()} ${formatPaise(p.amountPaise)}`)
-            .join(', '),
-          items: lineItems.map((l) => ({
-            name: locale === 'ta' && l.product.name_ta ? l.product.name_ta : l.product.name,
-            qty: l.qty,
-            unit: l.product.unit,
-            lineTotalPaise: l.lineTotalPaise,
-          })),
+          paymentSummary,
+          items: shareItems,
         });
 
-        setCompleted({ bill: savedBill, waUrl });
+        setCompleted({
+          bill: savedBill,
+          waUrl,
+          items: shareItems,
+          paymentSummary,
+          customerPhone: selectedCust?.phone,
+        });
         haptics.success();
+        sound.beepPaid();
         setCart([]);
         setDiscountMode('none');
         setDiscountVal('');
@@ -485,6 +612,7 @@ export function BillingPage() {
       }
     } catch (err) {
       haptics.error();
+      sound.beepError();
       setError(err instanceof Error ? err.message : 'Failed to post bill');
     } finally {
       setSubmitting(false);
@@ -585,8 +713,175 @@ export function BillingPage() {
     }
   };
 
+  const handleParkCurrentBill = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!membership || cart.length === 0) return;
+    const entry: HeldBillEntry = {
+      id: crypto.randomUUID(),
+      shop_id: membership.shopId,
+      note: holdNote.trim(),
+      customer_id: customerId,
+      discount_mode: discountMode,
+      discount_val: discountVal,
+      items: cart.map((c) => ({ id: c.id, product_id: c.product.id, qty: c.qty })),
+      total_paise: totalPaise,
+      created_at: new Date().toISOString(),
+    };
+    await offlineDb.heldBills.put(entry);
+    haptics.tap();
+    setCart([]);
+    setDiscountMode('none');
+    setDiscountVal('');
+    setCustomerId('');
+    setCashTenderRupees('');
+    setHoldNote('');
+    setHoldSheetOpen(false);
+    await loadHeldBills();
+  };
+
+  const handleRestoreHeldBill = async (entry: HeldBillEntry) => {
+    const prodById = new Map(products.map((p) => [p.id, p]));
+    const restored: CartItem[] = [];
+    let skipped = 0;
+    for (const item of entry.items) {
+      const prod = prodById.get(item.product_id);
+      if (!prod) {
+        skipped += 1;
+        continue;
+      }
+      restored.push({ id: item.id, product: prod, qty: item.qty });
+    }
+    setCart(restored);
+    setCustomerId(entry.customer_id);
+    setDiscountMode(entry.discount_mode);
+    setDiscountVal(entry.discount_val);
+    setTab('new');
+    setHeldListOpen(false);
+    await offlineDb.heldBills.delete(entry.id);
+    await loadHeldBills();
+    if (skipped > 0) {
+      showToast(`${skipped} unavailable item(s) skipped.`);
+    }
+    haptics.tap();
+  };
+
+  const handleDeleteHeldBill = async (id: string) => {
+    await offlineDb.heldBills.delete(id);
+    await loadHeldBills();
+    haptics.tap();
+  };
+
+  const handleShareCompleted = async () => {
+    if (!completed || !shop) return;
+    const res = await shareReceipt({
+      shopName: shop.name,
+      billNumber: completed.bill.number,
+      billedAt: completed.bill.billed_at,
+      items: completed.items,
+      discountPaise: completed.bill.discount_paise,
+      totalPaise: completed.bill.total_paise,
+      paymentSummary: completed.paymentSummary,
+      upiId: shop.upi_id,
+      customerPhone: completed.customerPhone,
+      locale,
+    });
+    if (res === 'copied') showToast(t.screens.billing.receiptCopied);
+  };
+
+  const handleShareRecentBill = async (b: BillRow) => {
+    if (!shop) return;
+    try {
+      const supabase = getSupabaseClient();
+      const [itemsRes, payRes] = await Promise.all([
+        supabase.from('bill_items').select('*').eq('bill_id', b.id),
+        supabase.from('payments').select('*').eq('bill_id', b.id),
+      ]);
+      const items: ReceiptShareItem[] = (itemsRes.data ?? []).map((i) => ({
+        name: i.name_snapshot,
+        qty: Number(i.qty),
+        unit: i.unit_snapshot,
+        lineTotalPaise: i.line_total_paise,
+      }));
+      const netPayments = (payRes.data ?? []).reduce<Record<string, number>>((acc, p) => {
+        acc[p.mode] = (acc[p.mode] ?? 0) + p.amount_paise;
+        return acc;
+      }, {});
+      const paymentSummary = Object.entries(netPayments)
+        .filter(([, amt]) => amt !== 0)
+        .map(([mode, amt]) => `${mode.toUpperCase()} ${formatPaise(amt)}`)
+        .join(', ');
+
+      const res = await shareReceipt({
+        shopName: shop.name,
+        billNumber: b.number,
+        billedAt: b.billed_at,
+        items,
+        discountPaise: b.discount_paise,
+        totalPaise: b.total_paise,
+        paymentSummary,
+        upiId: shop.upi_id,
+        locale,
+      });
+      if (res === 'copied') showToast(t.screens.billing.receiptCopied);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load bill items');
+    }
+  };
+
+  const handleRepeatBill = async (b: BillRow) => {
+    try {
+      const supabase = getSupabaseClient();
+      const { data, error: itemsErr } = await supabase
+        .from('bill_items')
+        .select('product_id, qty')
+        .eq('bill_id', b.id);
+      if (itemsErr) throw itemsErr;
+
+      const prodById = new Map(products.map((p) => [p.id, p]));
+      const nextCart: CartItem[] = [];
+      let skipped = 0;
+      for (const row of data ?? []) {
+        const prod = row.product_id ? prodById.get(row.product_id) : undefined;
+        if (!prod) {
+          skipped += 1;
+          continue;
+        }
+        nextCart.push({
+          id: crypto.randomUUID(),
+          product: prod,
+          qty: Number(row.qty),
+        });
+      }
+      if (nextCart.length === 0) {
+        setError(`No active products from bill #${b.number} remain in catalog.`);
+        return;
+      }
+      setCart(nextCart);
+      setCompleted(null);
+      setTab('new');
+      haptics.success();
+      sound.beepAdd();
+      showToast(
+        skipped > 0
+          ? t.screens.billing.repeatSkipped
+              .replace('{number}', b.number)
+              .replace('{skipped}', String(skipped))
+          : t.screens.billing.repeatLoaded.replace('{number}', b.number)
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to repeat bill');
+    }
+  };
+
   const overlayOpen =
-    Boolean(qtyTarget) || qrOpen || custSheetOpen || Boolean(voidTarget) || scannerOpen || voiceOpen;
+    Boolean(qtyTarget) ||
+    qrOpen ||
+    custSheetOpen ||
+    Boolean(voidTarget) ||
+    scannerOpen ||
+    voiceOpen ||
+    holdSheetOpen ||
+    heldListOpen;
 
   return (
     <PullToRefresh
@@ -660,9 +955,24 @@ export function BillingPage() {
             </span>
           </button>
         </div>
-        <span className="font-mono text-xs font-semibold text-muted-foreground tabular-nums">
-          Device {getDeviceCode()}
-        </span>
+        <div className="flex items-center gap-2">
+          {heldBills.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                haptics.tap();
+                setHeldListOpen(true);
+              }}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-primary/40 bg-kb-ok-surface px-3 text-xs font-bold text-primary tabular-nums transition-transform duration-[100ms] active:scale-[0.97]"
+            >
+              <PauseCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t.screens.billing.heldCount.replace('{count}', String(heldBills.length))}</span>
+            </button>
+          )}
+          <span className="font-mono text-xs font-semibold text-muted-foreground tabular-nums">
+            Device {getDeviceCode()}
+          </span>
+        </div>
       </div>
 
       {error && (
@@ -698,6 +1008,14 @@ export function BillingPage() {
               <Printer className="h-4 w-4" aria-hidden="true" />
               Print 58 mm
             </Link>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void handleShareCompleted()}
+            >
+              <Share2 className="h-4 w-4" aria-hidden="true" />
+              <span>{t.screens.billing.share}</span>
+            </Button>
             <a
               href={completed.waUrl}
               target="_blank"
@@ -737,10 +1055,28 @@ export function BillingPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <span className="text-base font-extrabold tabular-nums">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="mr-1 text-base font-extrabold tabular-nums">
                       {formatPaise(b.total_paise)}
                     </span>
+                    <button
+                      type="button"
+                      onClick={() => void handleShareRecentBill(b)}
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-background text-foreground transition-colors duration-[110ms] hover:border-primary/50 hover:text-primary"
+                      aria-label={`${t.screens.billing.share} bill ${b.number}`}
+                    >
+                      <Share2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    {b.status === 'posted' && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => void handleRepeatBill(b)}
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{t.screens.billing.repeat}</span>
+                      </Button>
+                    )}
                     <Link
                       to={`/bill/${b.id}/print`}
                       className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-background text-foreground"
@@ -835,45 +1171,75 @@ export function BillingPage() {
             {/* One-tap Favourites (long-press ~450ms opens QtySheet for loose weight) */}
             {favorites.length > 0 && (
               <div className="flex flex-wrap gap-1.5" role="group" aria-label="Favourites">
-                {favorites.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => {
-                      if (longPressFiredRef.current) {
+                {favorites.map((p) => {
+                  const qty = stockMap.get(p.id);
+                  const isOut = qty !== undefined && qty <= 0;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        if (longPressFiredRef.current) {
+                          longPressFiredRef.current = false;
+                          return;
+                        }
+                        addProduct(p);
+                      }}
+                      onPointerDown={() => {
                         longPressFiredRef.current = false;
-                        return;
-                      }
-                      addProduct(p);
-                    }}
-                    onPointerDown={() => {
-                      longPressFiredRef.current = false;
-                      longPressTimerRef.current = window.setTimeout(() => {
-                        longPressFiredRef.current = true;
-                        openQtyForProduct(p);
-                      }, 450);
-                    }}
-                    onPointerUp={() => {
-                      if (longPressTimerRef.current !== null) {
-                        window.clearTimeout(longPressTimerRef.current);
-                        longPressTimerRef.current = null;
-                      }
-                    }}
-                    onPointerLeave={() => {
-                      if (longPressTimerRef.current !== null) {
-                        window.clearTimeout(longPressTimerRef.current);
-                        longPressTimerRef.current = null;
-                      }
-                    }}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-secondary px-3 text-xs font-bold text-foreground transition-[transform,border-color] duration-[100ms] hover:border-primary/50 active:scale-[0.97]"
-                  >
-                    <Plus className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                    <span>{locale === 'ta' && p.name_ta ? p.name_ta : p.name}</span>
-                    <span className="text-muted-foreground tabular-nums">
-                      {formatPaise(p.price_paise)}
-                    </span>
-                  </button>
-                ))}
+                        longPressTimerRef.current = window.setTimeout(() => {
+                          longPressFiredRef.current = true;
+                          openQtyForProduct(p);
+                        }, 450);
+                      }}
+                      onPointerUp={() => {
+                        if (longPressTimerRef.current !== null) {
+                          window.clearTimeout(longPressTimerRef.current);
+                          longPressTimerRef.current = null;
+                        }
+                      }}
+                      onPointerLeave={() => {
+                        if (longPressTimerRef.current !== null) {
+                          window.clearTimeout(longPressTimerRef.current);
+                          longPressTimerRef.current = null;
+                        }
+                      }}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-secondary px-3 text-xs font-bold text-foreground transition-[transform,border-color] duration-[100ms] hover:border-primary/50 active:scale-[0.97]"
+                    >
+                      <Plus className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                      <span>{locale === 'ta' && p.name_ta ? p.name_ta : p.name}</span>
+                      <span className="text-muted-foreground tabular-nums">
+                        {formatPaise(p.price_paise)}
+                      </span>
+                      {isOut && (
+                        <span className="rounded bg-kb-due-surface px-1.5 py-0.5 text-[10px] font-bold text-kb-due">
+                          {t.screens.billing.outOfStockTag}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Compact Hold & Clear cart bar when cart has items */}
+            {lineItems.length > 0 && (
+              <div className="flex items-center justify-end gap-1.5">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    haptics.tap();
+                    setHoldSheetOpen(true);
+                  }}
+                >
+                  <PauseCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t.screens.billing.hold}</span>
+                </Button>
+                <Button variant="ghost" size="sm" onClick={handleClearCart} className="text-kb-due hover:bg-kb-due-surface">
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t.screens.billing.clearCart}</span>
+                </Button>
               </div>
             )}
 
@@ -1267,8 +1633,10 @@ export function BillingPage() {
                 (p) => (p.barcode ?? '').trim().toLowerCase() === cleaned
               );
               if (match) {
+                sound.beepScan();
                 addProduct(match);
               } else {
+                sound.beepError();
                 setError(
                   locale === 'ta'
                     ? `பார்கோடு "${code}" கொண்ட பொருள் கிடைக்கவில்லை.`
@@ -1306,6 +1674,114 @@ export function BillingPage() {
             }}
           />
         </Suspense>
+      )}
+
+      {/* Hold / Park bill sheet */}
+      <BottomSheet
+        open={holdSheetOpen}
+        onOpenChange={setHoldSheetOpen}
+        title={t.screens.billing.holdTitle}
+        description={t.screens.billing.holdDescription}
+        closeLabel={t.actions.close}
+      >
+        <form onSubmit={(e) => void handleParkCurrentBill(e)} className="flex flex-col gap-3">
+          <Input
+            autoComplete="off"
+            value={holdNote}
+            onChange={(e) => setHoldNote(e.target.value)}
+            placeholder={t.screens.billing.holdNotePlaceholder}
+            maxLength={60}
+          />
+          <Button type="submit" variant="primary" className="w-full">
+            <PauseCircle className="h-4 w-4" aria-hidden="true" />
+            <span>{t.screens.billing.holdSave}</span>
+          </Button>
+        </form>
+      </BottomSheet>
+
+      {/* Held bills list sheet */}
+      <BottomSheet
+        open={heldListOpen}
+        onOpenChange={setHeldListOpen}
+        title={t.screens.billing.heldTitle}
+        description={t.screens.billing.heldDescription}
+        closeLabel={t.actions.close}
+      >
+        {heldBills.length === 0 ? (
+          <p className="m-0 py-4 text-center text-sm text-muted-foreground">
+            {t.screens.billing.heldEmpty}
+          </p>
+        ) : (
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {heldBills.map((hb) => (
+              <li
+                key={hb.id}
+                className="flex items-center justify-between gap-2 rounded-lg border border-border bg-secondary/50 p-3"
+              >
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-bold text-foreground">
+                    {hb.note || `${hb.items.length} item(s)`}
+                  </div>
+                  <div className="text-xs text-muted-foreground tabular-nums">
+                    {hb.items.length} item(s) · {formatPaise(hb.total_paise)} ·{' '}
+                    {new Date(hb.created_at).toLocaleTimeString('en-IN', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    onClick={() => void handleRestoreHeldBill(hb)}
+                  >
+                    {t.screens.billing.restore}
+                  </Button>
+                  <Button
+                    variant="due"
+                    size="sm"
+                    aria-label={t.screens.billing.delete}
+                    onClick={() => void handleDeleteHeldBill(hb.id)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </BottomSheet>
+
+      {/* Undo snackbar (~4s) */}
+      {undoState && (
+        <div
+          role="status"
+          className="fixed right-3 bottom-20 left-3 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-xl border border-primary/40 bg-card px-4 py-2.5 text-sm font-semibold text-foreground md:bottom-5"
+        >
+          <span className="truncate">{undoState.message}</span>
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={() => {
+              undoState.restore();
+              setUndoState(null);
+              haptics.tap();
+            }}
+          >
+            <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t.screens.billing.undo}</span>
+          </Button>
+        </div>
+      )}
+
+      {/* Lightweight toast (e.g. receipt copied / repeat bill loaded) */}
+      {toastMsg && !undoState && (
+        <div
+          role="status"
+          className="fixed right-3 bottom-20 left-3 z-50 mx-auto max-w-md rounded-xl border border-border bg-card px-4 py-2.5 text-center text-xs font-semibold text-foreground md:bottom-5"
+        >
+          {toastMsg}
+        </div>
       )}
     </div>
     </PullToRefresh>

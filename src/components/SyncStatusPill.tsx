@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CloudOff, RefreshCw } from 'lucide-react';
 import { useI18n } from '@/i18n/useI18n';
 import { subscribeOutboxCount, syncOutboxNow } from '@/lib/sync';
+import { updateAppBadge } from '@/lib/pwaRetention';
 import { cn } from '@/lib/utils';
 
 export interface SyncStatusPillProps {
@@ -17,7 +18,10 @@ export function SyncStatusPill({ className }: SyncStatusPillProps) {
   const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
-    const unsub = subscribeOutboxCount(setPendingCount);
+    const unsub = subscribeOutboxCount((count) => {
+      setPendingCount(count);
+      updateAppBadge(count);
+    });
     const handleOnline = () => {
       setOnline(true);
       setSyncing(true);

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Drawer } from '@base-ui/react/drawer';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -22,6 +22,38 @@ export function BottomSheet({
   children,
   className,
 }: BottomSheetProps) {
+  // Let Android hardware Back button dismiss an open BottomSheet before leaving the route.
+  const pushedStateRef = useRef(false);
+  const onOpenChangeRef = useRef(onOpenChange);
+  onOpenChangeRef.current = onOpenChange;
+
+  useEffect(() => {
+    if (!open || typeof window === 'undefined') return;
+
+    const marker = `kb-sheet-${Math.random().toString(36).slice(2, 9)}`;
+    window.history.pushState({ ...(window.history.state ?? {}), kbSheet: marker }, '');
+    pushedStateRef.current = true;
+
+    const handlePopState = () => {
+      if (pushedStateRef.current) {
+        pushedStateRef.current = false;
+        onOpenChangeRef.current(false);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      if (pushedStateRef.current) {
+        pushedStateRef.current = false;
+        // Sheet closed programmatically (not via Back button): unwind our marker cleanly.
+        if ((window.history.state as { kbSheet?: string } | null)?.kbSheet === marker) {
+          window.history.back();
+        }
+      }
+    };
+  }, [open]);
+
   return (
     <Drawer.Root open={open} onOpenChange={onOpenChange} swipeDirection="down">
       <Drawer.Portal>
