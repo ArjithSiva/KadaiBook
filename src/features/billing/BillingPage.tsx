@@ -6,6 +6,7 @@ import {
   Banknote,
   CheckCircle2,
   MessageCircle,
+  Mic,
   Minus,
   Plus,
   Printer,
@@ -51,6 +52,11 @@ const BarcodeScannerSheet = lazy(() =>
     default: m.BarcodeScannerSheet,
   }))
 );
+const VoiceBillSheet = lazy(() =>
+  import('@/features/ai/VoiceBillSheet').then((m) => ({
+    default: m.VoiceBillSheet,
+  }))
+);
 
 type ProductRow = Database['public']['Tables']['products']['Row'];
 type CustomerRow = Database['public']['Tables']['customers']['Row'];
@@ -94,6 +100,7 @@ export function BillingPage() {
   const [qtyTarget, setQtyTarget] = useState<CartItem | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [completed, setCompleted] = useState<CompletedBillInfo | null>(null);
 
@@ -670,6 +677,14 @@ export function BillingPage() {
               >
                 <ScanBarcode className="h-5 w-5" aria-hidden="true" />
               </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => setVoiceOpen(true)}
+                aria-label={locale === 'ta' ? 'குரல் பில்லிங்' : 'Voice billing'}
+              >
+                <Mic className="h-5 w-5" aria-hidden="true" />
+              </Button>
               {searchResults.length > 0 && (
                 <ul className="absolute right-0 left-0 z-20 m-0 mt-1 list-none divide-y divide-border overflow-hidden rounded-md border border-border bg-card p-0">
                   {searchResults.map((p) => (
@@ -1059,6 +1074,33 @@ export function BillingPage() {
                 );
                 setSearch(code);
               }
+            }}
+          />
+        </Suspense>
+      )}
+      {voiceOpen && (
+        <Suspense fallback={null}>
+          <VoiceBillSheet
+            open={voiceOpen}
+            onOpenChange={setVoiceOpen}
+            products={products}
+            onConfirmAdd={(items) => {
+              for (const item of items) {
+                const prod = products.find((p) => p.id === item.productId);
+                if (!prod) continue;
+                setCart((prev) => {
+                  const idx = prev.findIndex((x) => x.product.id === prod.id);
+                  if (idx === -1) {
+                    return [...prev, { id: crypto.randomUUID(), product: prod, qty: item.qty }];
+                  }
+                  return prev.map((x, i) =>
+                    i === idx
+                      ? { ...x, qty: Math.round((x.qty + item.qty) * 1000) / 1000 }
+                      : x
+                  );
+                });
+              }
+              setCompleted(null);
             }}
           />
         </Suspense>

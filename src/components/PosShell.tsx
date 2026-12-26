@@ -9,6 +9,7 @@ import {
   Moon,
   Package,
   Settings,
+  Sparkles,
   Store,
   Sun,
   Truck,
@@ -47,6 +48,7 @@ export function PosShell() {
       ? [
           { to: '/purchases', label: t.nav.purchases, icon: Truck, ownerOnly: true },
           { to: '/reports', label: t.nav.reports, icon: BarChart3, ownerOnly: true },
+          { to: '/offers', label: t.nav.offers, icon: Sparkles, ownerOnly: true },
         ]
       : []),
     { to: '/settings', label: t.nav.settings, icon: Settings },

@@ -7,7 +7,7 @@ Living engineering handbook: project info, design direction, decisions, change l
 - **Goal:** Fast offline-capable billing, stock, and customer credit (kadan) PWA for small shops in Tamil Nadu, with a public read-only shop page at `/s/:shop-slug`.
 - **Source of truth:** `KADAIBOOK_PROJECT.md`
 - **Agent rules:** `AGENTS.md`
-- **Current stage:** **Phase 3 Complete (Local)** — Purchases & Supplier Dues (`/purchases`), Owner-only Reports (`/reports`), lazy Camera Barcode Scanner (`BarcodeScannerSheet`), UTF-8 BOM CSV export (`/settings`), WhatsApp due reminders (`/customers` & `/customers/:id`), `owner-email` Resend Edge Function, and unit tests (`reports.test.ts`, `csv.test.ts`) ready. Push `20261226000003_phase3_purchases_reports.sql` and verify live reports before Phase 4 (AI).
+- **Current stage:** **Phase 4 Complete (Local)** — `compare_item_sales` SQL RPC, shared Edge Function guard (Upstash rate limiting), 4 AI Edge Functions (`voice-asr`, `bill-ocr`, `sales-insights`, `offer-draft`), lazy-loaded UI (`VoiceBillSheet`, `BillPhotoDraftSheet`, `SalesInsightsPanel`, `OfferDraftPage`), and `ai-parsers.test.ts` ready. Push `20261226000004_phase4_ai_compare.sql` and deploy Edge Functions before Phase 5.
 - **Success targets:** 3-item bill in under 15 seconds, billing works offline, zero lost or double-counted bills after sync.
 
 ## Design direction (Locked)
@@ -30,6 +30,13 @@ Living engineering handbook: project info, design direction, decisions, change l
 | 2026-12-25 | Retire `src/preview/*` after extracting tokens | Clean slate for Shared Shell and Phase 1. |
 
 ## Change log
+- **2026-12-26 — Phase 4 (Version 2 AI — Edge Functions, Sales Chart, Offer Drafts):**
+  - Added `supabase/migrations/20261226000004_phase4_ai_compare.sql` with owner-only `compare_item_sales` SQL RPC + explicit `GRANT EXECUTE`.
+  - Created `supabase/functions/_shared/guard.ts` (JWT auth, shop membership/owner check, Upstash Redis rate limiting, graceful `503 { configured: false }`).
+  - Created 4 Edge Functions: `voice-asr` (Bhashini), `bill-ocr` (Gemini `gemini-3.5-flash-lite` default), `sales-insights` (SQL + Groq), `offer-draft` (Groq).
+  - Added pure testable AI helpers/parsers in `src/lib/ai.ts` (`parseBillOcrDraft`, `matchVoiceCandidates`, `calcDeltaPercent`, `computeBarWidths`, `FESTIVAL_PRESETS`, `buildOfferWhatsAppUrl`).
+  - Built lazy-loaded `src/features/ai/` components: `VoiceBillSheet` (wired into `/billing`), `BillPhotoDraftSheet` (wired into `/purchases`), `SalesInsightsPanel` with horizontal grouped bar chart (wired into `/reports`, `md:grid-cols-2`), and owner-only `OfferDraftPage` (`/offers`, reachable via `PosShell`).
+  - Added `tests/unit/ai-parsers.test.ts`.
 - **2026-12-26 — Phase 3 (Purchases, Reports, Barcode Scanner, CSV Export, Reminders):**
   - Added `supabase/migrations/20261226000003_phase3_purchases_reports.sql` with owner-only `suppliers`, `purchases`, `purchase_items`, `supplier_payments`, security-invoker `supplier_due_summary`, atomic idempotent `post_purchase` and `record_supplier_payment`, owner-only `get_shop_report`, and explicit `GRANT`s for `authenticated` and `service_role`.
   - Updated `src/lib/database.types.ts` and bilingual i18n (`src/i18n/en.json`, `src/i18n/ta.json`).

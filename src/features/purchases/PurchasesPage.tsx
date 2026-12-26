@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import {
   ArrowDownLeft,
   Banknote,
   Building2,
+  Camera,
   Edit3,
   PackagePlus,
   Phone,
@@ -27,6 +28,12 @@ type SupplierDueRow = Database['public']['Views']['supplier_due_summary']['Row']
 type ProductRow = Database['public']['Tables']['products']['Row'];
 type PurchaseRow = Database['public']['Tables']['purchases']['Row'];
 type PayMode = 'cash' | 'upi' | 'bank';
+
+const BillPhotoDraftSheet = lazy(() =>
+  import('@/features/ai/BillPhotoDraftSheet').then((m) => ({
+    default: m.BillPhotoDraftSheet,
+  }))
+);
 
 interface DraftPurchaseItem {
   id: string;
@@ -70,6 +77,9 @@ export function PurchasesPage() {
   const [supplierPayMode, setSupplierPayMode] = useState<PayMode>('cash');
   const [supplierPayNote, setSupplierPayNote] = useState('');
   const [paySaving, setPaySaving] = useState(false);
+
+  // Bill photo OCR draft sheet
+  const [photoSheetOpen, setPhotoSheetOpen] = useState(false);
 
   const loadData = useCallback(async () => {
     if (!membership || !isOwner) {
@@ -423,6 +433,14 @@ export function PurchasesPage() {
           <Button variant="outline" onClick={openAddSupplier}>
             <Truck className="h-4 w-4" aria-hidden="true" />
             <span>{locale === 'ta' ? 'விநியோகஸ்தர் சேர்' : 'Add supplier'}</span>
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => setPhotoSheetOpen(true)}
+            disabled={suppliers.length === 0 || products.length === 0}
+          >
+            <Camera className="h-4 w-4" aria-hidden="true" />
+            <span>{locale === 'ta' ? 'பில் ஸ்கேன்' : 'Scan supplier bill'}</span>
           </Button>
           <Button
             onClick={() => openNewPurchase()}
@@ -861,6 +879,21 @@ export function PurchasesPage() {
           </Button>
         </form>
       </BottomSheet>
+
+      {photoSheetOpen && (
+        <Suspense fallback={null}>
+          <BillPhotoDraftSheet
+            open={photoSheetOpen}
+            onOpenChange={setPhotoSheetOpen}
+            suppliers={suppliers}
+            products={products}
+            onSaved={async (msg) => {
+              setNotice(msg);
+              await loadData();
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

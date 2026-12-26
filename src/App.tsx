@@ -39,6 +39,9 @@ const PurchasesPage = lazy(() =>
 const ReportsPage = lazy(() =>
   import('@/features/reports/ReportsPage').then((m) => ({ default: m.ReportsPage }))
 );
+const OfferDraftPage = lazy(() =>
+  import('@/features/ai/OfferDraftPage').then((m) => ({ default: m.OfferDraftPage }))
+);
 const PublicShopPage = lazy(() =>
   import('@/pages/ShellPages').then((m) => ({ default: m.PublicShopPage }))
 );
@@ -80,6 +83,7 @@ export function App() {
                     <Route path="/day-close" element={<DayClosePage />} />
                     <Route path="/purchases" element={<PurchasesPage />} />
                     <Route path="/reports" element={<ReportsPage />} />
+                    <Route path="/offers" element={<OfferDraftPage />} />
                     <Route path="/settings" element={<SettingsPage />} />
                   </Route>
 

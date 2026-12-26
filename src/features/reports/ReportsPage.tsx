@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Banknote,
@@ -22,6 +22,12 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+
+const SalesInsightsPanel = lazy(() =>
+  import('@/features/ai/SalesInsightsPanel').then((m) => ({
+    default: m.SalesInsightsPanel,
+  }))
+);
 
 export function ReportsPage() {
   const { membership, isOwner, shop } = useAuth();
@@ -457,6 +463,10 @@ export function ReportsPage() {
               )}
             </section>
           </div>
+
+          <Suspense fallback={null}>
+            <SalesInsightsPanel />
+          </Suspense>
         </>
       ) : null}
     </div>

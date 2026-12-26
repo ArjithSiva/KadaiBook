@@ -446,78 +446,59 @@ export type Database = {
           },
         ]
       }
-      shops: {
+      purchase_items: {
         Row: {
-          address: string | null
-          created_at: string
-          hours: string | null
           id: string
-          language: string
-          name: string
-          phone: string | null
-          public_page_on: boolean
-          slug: string
-          upi_id: string | null
+          name_snapshot: string
+          product_id: string
+          purchase_id: string
+          qty: number
+          shop_id: string
+          unit_cost_paise: number
         }
         ComputedFields: never
         Insert: {
-          address?: string | null
-          created_at?: string
-          hours?: string | null
-          id?: string
-          language?: string
-          name: string
-          phone?: string | null
-          public_page_on?: boolean
-          slug: string
-          upi_id?: string | null
-        }
-        Update: {
-          address?: string | null
-          created_at?: string
-          hours?: string | null
-          id?: string
-          language?: string
-          name?: string
-          phone?: string | null
-          public_page_on?: boolean
-          slug?: string
-          upi_id?: string | null
-        }
-        Relationships: []
-      }
-      suppliers: {
-        Row: {
-          created_at: string
           id: string
-          is_active: boolean
-          name: string
-          note: string | null
-          phone: string | null
+          name_snapshot: string
+          product_id: string
+          purchase_id: string
+          qty: number
           shop_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          id?: string
-          is_active?: boolean
-          name: string
-          note?: string | null
-          phone?: string | null
-          shop_id: string
+          unit_cost_paise: number
         }
         Update: {
-          created_at?: string
           id?: string
-          is_active?: boolean
-          name?: string
-          note?: string | null
-          phone?: string | null
+          name_snapshot?: string
+          product_id?: string
+          purchase_id?: string
+          qty?: number
           shop_id?: string
+          unit_cost_paise?: number
         }
         Relationships: [
           {
-            foreignKeyName: "suppliers_shop_id_fkey"
+            foreignKeyName: "purchase_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "product_stock_summary"
+            referencedColumns: ["product_id"]
+          },
+          {
+            foreignKeyName: "purchase_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_items_purchase_id_fkey"
+            columns: ["purchase_id"]
+            isOneToOne: false
+            referencedRelation: "purchases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_items_shop_id_fkey"
             columns: ["shop_id"]
             isOneToOne: false
             referencedRelation: "shops"
@@ -575,125 +556,57 @@ export type Database = {
             foreignKeyName: "purchases_supplier_id_fkey"
             columns: ["supplier_id"]
             isOneToOne: false
-            referencedRelation: "suppliers"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      purchase_items: {
-        Row: {
-          id: string
-          name_snapshot: string
-          product_id: string
-          purchase_id: string
-          qty: number
-          shop_id: string
-          unit_cost_paise: number
-        }
-        ComputedFields: never
-        Insert: {
-          id: string
-          name_snapshot: string
-          product_id: string
-          purchase_id: string
-          qty: number
-          shop_id: string
-          unit_cost_paise: number
-        }
-        Update: {
-          id?: string
-          name_snapshot?: string
-          product_id?: string
-          purchase_id?: string
-          qty?: number
-          shop_id?: string
-          unit_cost_paise?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "purchase_items_purchase_id_fkey"
-            columns: ["purchase_id"]
-            isOneToOne: false
-            referencedRelation: "purchases"
-            referencedColumns: ["id"]
+            referencedRelation: "supplier_due_summary"
+            referencedColumns: ["supplier_id"]
           },
           {
-            foreignKeyName: "purchase_items_product_id_fkey"
-            columns: ["product_id"]
-            isOneToOne: false
-            referencedRelation: "products"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "purchase_items_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: false
-            referencedRelation: "shops"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      supplier_payments: {
-        Row: {
-          amount_paise: number
-          created_at: string
-          created_by: string
-          id: string
-          mode: string
-          note: string | null
-          paid_at: string
-          purchase_id: string | null
-          shop_id: string
-          supplier_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          amount_paise: number
-          created_at?: string
-          created_by: string
-          id: string
-          mode: string
-          note?: string | null
-          paid_at?: string
-          purchase_id?: string | null
-          shop_id: string
-          supplier_id: string
-        }
-        Update: {
-          amount_paise?: number
-          created_at?: string
-          created_by?: string
-          id?: string
-          mode?: string
-          note?: string | null
-          paid_at?: string
-          purchase_id?: string | null
-          shop_id?: string
-          supplier_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "supplier_payments_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: false
-            referencedRelation: "shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "supplier_payments_supplier_id_fkey"
+            foreignKeyName: "purchases_supplier_id_fkey"
             columns: ["supplier_id"]
             isOneToOne: false
             referencedRelation: "suppliers"
             referencedColumns: ["id"]
           },
-          {
-            foreignKeyName: "supplier_payments_purchase_id_fkey"
-            columns: ["purchase_id"]
-            isOneToOne: false
-            referencedRelation: "purchases"
-            referencedColumns: ["id"]
-          },
         ]
+      }
+      shops: {
+        Row: {
+          address: string | null
+          created_at: string
+          hours: string | null
+          id: string
+          language: string
+          name: string
+          phone: string | null
+          public_page_on: boolean
+          slug: string
+          upi_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          created_at?: string
+          hours?: string | null
+          id?: string
+          language?: string
+          name: string
+          phone?: string | null
+          public_page_on?: boolean
+          slug: string
+          upi_id?: string | null
+        }
+        Update: {
+          address?: string | null
+          created_at?: string
+          hours?: string | null
+          id?: string
+          language?: string
+          name?: string
+          phone?: string | null
+          public_page_on?: boolean
+          slug?: string
+          upi_id?: string | null
+        }
+        Relationships: []
       }
       stock_moves: {
         Row: {
@@ -747,6 +660,114 @@ export type Database = {
           },
           {
             foreignKeyName: "stock_moves_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      supplier_payments: {
+        Row: {
+          amount_paise: number
+          created_at: string
+          created_by: string
+          id: string
+          mode: string
+          note: string | null
+          paid_at: string
+          purchase_id: string | null
+          shop_id: string
+          supplier_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_paise: number
+          created_at?: string
+          created_by: string
+          id: string
+          mode: string
+          note?: string | null
+          paid_at?: string
+          purchase_id?: string | null
+          shop_id: string
+          supplier_id: string
+        }
+        Update: {
+          amount_paise?: number
+          created_at?: string
+          created_by?: string
+          id?: string
+          mode?: string
+          note?: string | null
+          paid_at?: string
+          purchase_id?: string | null
+          shop_id?: string
+          supplier_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supplier_payments_purchase_id_fkey"
+            columns: ["purchase_id"]
+            isOneToOne: false
+            referencedRelation: "purchases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_payments_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_payments_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "supplier_due_summary"
+            referencedColumns: ["supplier_id"]
+          },
+          {
+            foreignKeyName: "supplier_payments_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      suppliers: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          name: string
+          note: string | null
+          phone: string | null
+          shop_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          note?: string | null
+          phone?: string | null
+          shop_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          note?: string | null
+          phone?: string | null
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suppliers_shop_id_fkey"
             columns: ["shop_id"]
             isOneToOne: false
             referencedRelation: "shops"
@@ -880,6 +901,16 @@ export type Database = {
       }
       get_day_close_summary: {
         Args: { p_date: string; p_shop_id: string }
+        Returns: Json
+      }
+      compare_item_sales: {
+        Args: {
+          p_period_a_from: string
+          p_period_a_to: string
+          p_period_b_from: string
+          p_period_b_to: string
+          p_shop_id: string
+        }
         Returns: Json
       }
       get_public_shop: { Args: { p_slug: string }; Returns: Json }
