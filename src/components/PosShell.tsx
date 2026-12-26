@@ -44,12 +44,12 @@ function BrandLogoMark({ className = 'h-7 w-7' }: { className?: string }) {
       className={className}
       aria-hidden="true"
     >
-      <rect width="64" height="64" rx="14" fill="#0C0C0B" />
-      <rect x="2" y="2" width="60" height="60" rx="12" fill="none" stroke="#2E2B24" strokeWidth="2.5" />
-      <rect x="14" y="12" width="36" height="40" rx="6" fill="#171715" stroke="#2E2B24" strokeWidth="2" />
-      <rect x="20" y="20" width="24" height="5" rx="2.5" fill="#F5A623" />
-      <rect x="20" y="29" width="18" height="4" rx="2" fill="#A8A295" />
-      <rect x="20" y="38" width="24" height="8" rx="3" fill="#FFB020" />
+      <rect width="64" height="64" rx="14" fill="#2D1120" />
+      <rect x="2" y="2" width="60" height="60" rx="12" fill="none" stroke="#421D31" strokeWidth="2.5" />
+      <rect x="14" y="12" width="36" height="40" rx="6" fill="#FFFFFF" />
+      <rect x="20" y="20" width="24" height="5" rx="2.5" fill="#6E233F" />
+      <rect x="20" y="29" width="18" height="4" rx="2" fill="#BFA8B2" />
+      <rect x="20" y="38" width="24" height="8" rx="3" fill="#B85234" />
     </svg>
   );
 }
@@ -87,27 +87,27 @@ export function PosShell() {
   const logoutLabel = t.actions.logout;
 
   return (
-    <div className="flex min-h-dvh bg-background text-foreground">
-      {/* Desktop left navigation rail (>= md) */}
-      <aside className="hidden md:flex md:w-56 md:shrink-0 md:flex-col md:border-r md:border-border md:bg-card">
-        <div className="flex h-14 items-center gap-2.5 border-b border-border px-4">
+    <div className="flex min-h-dvh bg-background text-foreground lg:h-dvh lg:overflow-hidden">
+      {/* Desktop left navigation rail (>= md; pinned h-dvh on lg+) */}
+      <aside className="hidden md:flex md:w-56 md:shrink-0 md:flex-col md:overflow-hidden md:border-r md:border-kb-rail-border md:bg-kb-rail md:text-kb-rail-fg lg:h-dvh">
+        <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-kb-rail-border px-4">
           <BrandLogoMark className="h-8 w-8 shrink-0" />
-          <span className="truncate text-base font-extrabold tracking-tight text-foreground">
+          <span className="truncate text-base font-extrabold tracking-tight text-kb-rail-fg">
             {t.appName}
           </span>
         </div>
 
-        <nav className="flex flex-1 flex-col gap-1 p-2.5" aria-label="Main navigation">
+        <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2.5" aria-label="Main navigation">
           {railItems.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
               className={({ isActive }) =>
                 cn(
-                  'relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-semibold transition-colors duration-[110ms]',
+                  'relative flex min-h-11 shrink-0 items-center gap-3 rounded-lg px-3 text-sm font-semibold transition-colors duration-[110ms]',
                   isActive
-                    ? 'text-primary-foreground'
-                    : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                    ? 'text-kb-rail-active-fg'
+                    : 'text-kb-rail-muted hover:bg-kb-rail-border/60 hover:text-kb-rail-fg'
                 )
               }
             >
@@ -117,7 +117,7 @@ export function PosShell() {
                     <motion.span
                       layoutId="kb-rail-active"
                       transition={{ duration: 0.14, ease: 'easeOut' }}
-                      className="absolute inset-0 rounded-lg bg-primary"
+                      className="absolute inset-0 rounded-lg bg-kb-rail-active"
                       aria-hidden="true"
                     />
                   )}
@@ -130,11 +130,11 @@ export function PosShell() {
         </nav>
 
         {/* Pinned profile role + explicit outlined Logout button */}
-        <div className="flex flex-col gap-2.5 border-t border-border p-3">
+        <div className="flex shrink-0 flex-col gap-2.5 border-t border-kb-rail-border p-3">
           <div className="flex flex-col px-1">
-            <span className="text-xs font-bold text-foreground">{t.roles[role]}</span>
+            <span className="text-xs font-bold text-kb-rail-fg">{t.roles[role]}</span>
             {user?.email && (
-              <span className="truncate text-[11px] text-muted-foreground">
+              <span className="truncate text-[11px] text-kb-rail-muted">
                 {user.email}
               </span>
             )}
@@ -143,7 +143,7 @@ export function PosShell() {
             variant="outline"
             size="sm"
             onClick={logoutGuard.requestSignOut}
-            className="w-full justify-center gap-2 border-border text-foreground hover:border-kb-due/60 hover:bg-kb-due-surface hover:text-kb-due"
+            className="w-full justify-center gap-2 border-kb-rail-logout-border bg-transparent text-kb-rail-fg hover:border-kb-rail-active hover:bg-kb-rail-active/20 hover:text-kb-rail-fg"
           >
             <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{logoutLabel}</span>
@@ -152,9 +152,9 @@ export function PosShell() {
       </aside>
 
       {/* Main content area */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top slim header */}
-        <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-border bg-card/95 px-3 pt-[env(safe-area-inset-top)] md:px-5">
+      <div className="flex min-w-0 flex-1 flex-col lg:h-dvh lg:overflow-hidden">
+        {/* Top slim header (solid opaque bg-card — zero scroll bleed-through) */}
+        <header className="sticky top-0 z-30 flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3 pt-[env(safe-area-inset-top)] md:px-5 lg:static">
           <div className="flex min-w-0 items-center gap-2">
             <BrandLogoMark className="h-7 w-7 shrink-0 md:hidden" />
             <span className="truncate text-sm font-bold text-foreground md:text-base">
@@ -191,7 +191,7 @@ export function PosShell() {
         </header>
 
         {/* Active route view with subtle <140ms transition (initial={false} for instant boot) */}
-        <main className="flex-1 p-3 pb-20 md:p-5 md:pb-5">
+        <main className="min-h-0 flex-1 p-3 pb-20 md:p-5 md:pb-5 lg:overflow-y-auto">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={location.pathname}

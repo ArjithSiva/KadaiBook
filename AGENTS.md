@@ -11,10 +11,11 @@ Source of truth for product scope, data model, and architecture: `KADAIBOOK_PROJ
 - **Hosting:** Cloudflare Workers Static Assets (`npm run build` → `dist/`, SPA fallback via `wrangler.jsonc` `assets.not_found_handling: "single-page-application"` — live at `https://kadaibook.sec24ci016.workers.dev`).
 
 ## Locked Design & Platform Decisions
-- **Design direction:** **Saffron & Obsidian (dark-first)** — **zero green, blue, or teal anywhere** (including buttons, active states, focus rings, icons, charts, and `Online`/`Synced`/`Paid` indicators).
-  - **Dark mode (default):** canvas `#0C0C0B`, cards/sidebar `#171715`, elevated surfaces `#1E1D1A`, warm bronze hairline borders `#2E2B24`, warm cream text `#F5F3EE`, muted stone `#A8A295`, saffron amber primary `#F5A623` (`#111110` ink), Pay CTA `#FFB020` (`#111110` ink).
-  - **Matched Light mode:** warm parchment canvas `#FAF7F2`, white cards `#FFFFFF`, soft stone `#F1ECE3`, stone border `#DDD5C7`, charcoal ink `#1A1712`, burnt amber primary/ring `#9A5800` (WCAG AA `4.5:1+` on white/parchment), Pay CTA `#F5A623` (`#111110` ink).
-  - **Semantic statuses:** `Online`/`Synced`/`Paid` (warm amber dot + muted amber-stone pill), `Pending`/`Running low` (brighter gold/amber), `Offline`/`Void`/`Due`/`Error` (muted crimson-rust).
+- **Design direction:** **Concept 3 — Plum & Copper (light-first)** — **zero green, blue, teal, cyan, or emerald anywhere** (including buttons, active states, focus rings, checkboxes/toggles, icons, charts, autofill, splash, icons, and `Online`/`Synced`/`Paid` indicators).
+  - **Light mode (default):** alabaster canvas `#FAF6F4`, white cards `#FFFFFF`, soft blush-stone `#F2ECE9`, warm mauve-stone hairline `#E2D7D3`, aubergine ink `#26121D`, muted mauve `#66555E`, deep plum primary/ring `#6E233F` (`#FFFFFF` ink), burnt copper-coral Pay CTA `#B85234` (`#FFFFFF` ink), deep aubergine sidebar rail `#2D1120` with coral-rose active pill `#B84758`.
+  - **Matched Dark mode:** canvas `#140B10`, cards `#1E1219`, elevated `#281A22`, border `#3A2732`, text `#F6EFF2`, muted `#B5A0AA`, coral-rose primary/ring `#E27D8C` (`#1A0C14` ink), Pay CTA `#D46D4D` (`#140B10` ink), rail `#11080D` with active pill `#B84758`.
+  - **Semantic statuses:** `Online`/`Synced`/`Paid` (warm copper dot + blush-cream pill), `Pending`/`Running low` (warm ochre/amber), `Offline`/`Void`/`Due`/`Error` (berry-crimson).
+- **Desktop Shell Layout:** On `lg:`+, lock the outer shell to `h-dvh overflow-hidden flex` so `<aside>` stays pinned to viewport height, `<header>` stays opaque `shrink-0`, and only `<main className="min-h-0 flex-1 overflow-y-auto">` scrolls.
 - **Typography:** `Manrope` (Latin & crisp numerals) + `IBM Plex Mono` (bill codes, barcodes, SKUs) + `Noto Sans Tamil` (Tamil script), `display=swap`, strict `tabular-nums` on all `₹` amounts, quantities, and totals.
 - **Supabase region:** `ap-south-1` (Mumbai).
 - **GST fields:** Out of scope for Phase 1 (no GSTIN, HSN, or tax-split fields).

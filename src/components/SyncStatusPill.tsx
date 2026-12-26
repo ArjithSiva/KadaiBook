@@ -100,8 +100,8 @@ export function SyncStatusPill({ className }: SyncStatusPillProps) {
       )}
     >
       <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-        <span className="kb-status-ping absolute inline-flex h-full w-full rounded-full bg-kb-ok opacity-75" />
-        <span className="relative inline-flex h-2 w-2 rounded-full bg-kb-ok" />
+        <span className="kb-status-ping absolute inline-flex h-full w-full rounded-full bg-kb-ok-dot opacity-75" />
+        <span className="relative inline-flex h-2 w-2 rounded-full bg-kb-ok-dot" />
       </span>
       <span className="whitespace-nowrap">{t.status.online}</span>
     </span>

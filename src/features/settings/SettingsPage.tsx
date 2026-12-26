@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 
 interface MemberRow {
   user_id: string;
@@ -347,20 +348,18 @@ export function SettingsPage() {
 
         <div className="flex flex-col gap-3 border-t border-border pt-3">
           {wakeLock.supported && (
-            <label className="flex min-h-10 cursor-pointer items-center justify-between gap-3 text-sm font-semibold">
-              <span className="inline-flex items-center gap-2">
+            <div className="flex min-h-10 items-center justify-between gap-3 text-sm font-semibold">
+              <label htmlFor="wake-lock-switch" className="inline-flex cursor-pointer items-center gap-2">
                 <SunMedium className="h-4 w-4 text-primary" aria-hidden="true" />
-                <span>
-                  {t.pwa.wakeLockLabel}
-                </span>
-              </span>
-              <input
-                type="checkbox"
+                <span>{t.pwa.wakeLockLabel}</span>
+              </label>
+              <Switch
+                id="wake-lock-switch"
                 checked={wakeLock.enabled}
-                onChange={(e) => wakeLock.setEnabled(e.target.checked)}
-                className="h-5 w-5 accent-[var(--primary)]"
+                onCheckedChange={wakeLock.setEnabled}
+                aria-label={t.pwa.wakeLockLabel}
               />
-            </label>
+            </div>
           )}
 
           {!pwa.isInstalled && (pwa.canPromptInstall || pwa.isIosSafari) && (
@@ -425,18 +424,18 @@ export function SettingsPage() {
             </label>
 
             <div className="rounded-md border border-border bg-secondary/40 p-3">
-              <label className="flex min-h-10 cursor-pointer items-center justify-between gap-3 text-sm font-semibold">
-                <span className="inline-flex items-center gap-2">
+              <div className="flex min-h-10 items-center justify-between gap-3 text-sm font-semibold">
+                <label htmlFor="public-page-switch" className="inline-flex cursor-pointer items-center gap-2">
                   <Globe className="h-4 w-4 text-primary" aria-hidden="true" />
                   <span>{locale === 'ta' ? 'பொது கடைப் பக்கம் (/s/slug)' : 'Public Shop Page'}</span>
-                </span>
-                <input
-                  type="checkbox"
+                </label>
+                <Switch
+                  id="public-page-switch"
                   checked={publicPageOn}
-                  onChange={(e) => setPublicPageOn(e.target.checked)}
-                  className="h-5 w-5"
+                  onCheckedChange={setPublicPageOn}
+                  aria-label={locale === 'ta' ? 'பொது கடைப் பக்கம் (/s/slug)' : 'Public Shop Page'}
                 />
-              </label>
+              </div>
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                 <code className="kb-selectable rounded bg-background px-2 py-1 font-mono text-foreground">
                   /s/{shop.slug}

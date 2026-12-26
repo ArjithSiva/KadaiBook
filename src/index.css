@@ -4,7 +4,7 @@
   --font-sans: "Manrope", "Noto Sans Tamil", system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Saffron & Obsidian brand tokens (zero green, blue, or teal) */
+  /* Concept 3 — Plum & Copper brand tokens (zero green, blue, teal, cyan, or emerald) */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -27,13 +27,24 @@
 
   /* Domain tokens for KadaiBook POS */
   --color-kb-pay: var(--kb-pay);
+  --color-kb-pay-hover: var(--kb-pay-hover);
   --color-kb-pay-foreground: var(--kb-pay-foreground);
   --color-kb-due: var(--kb-due);
   --color-kb-due-surface: var(--kb-due-surface);
   --color-kb-ok: var(--kb-ok);
+  --color-kb-ok-dot: var(--kb-ok-dot);
   --color-kb-ok-surface: var(--kb-ok-surface);
   --color-kb-warn: var(--kb-warn);
   --color-kb-warn-surface: var(--kb-warn-surface);
+
+  /* Dedicated sidebar rail tokens */
+  --color-kb-rail: var(--kb-rail);
+  --color-kb-rail-fg: var(--kb-rail-fg);
+  --color-kb-rail-muted: var(--kb-rail-muted);
+  --color-kb-rail-border: var(--kb-rail-border);
+  --color-kb-rail-active: var(--kb-rail-active);
+  --color-kb-rail-active-fg: var(--kb-rail-active-fg);
+  --color-kb-rail-logout-border: var(--kb-rail-logout-border);
 
   --radius-sm: 0.375rem;
   --radius-md: 0.5rem;
@@ -42,86 +53,65 @@
 }
 
 :root {
-  color-scheme: dark light;
+  color-scheme: light dark;
 
-  /* Raw Saffron & Obsidian DARK values (default) */
-  --kb-bg-dark: #0c0c0b;
-  --kb-card-dark: #171715;
-  --kb-surface-alt-dark: #1e1d1a;
-  --kb-fg-dark: #f5f3ee;
-  --kb-muted-fg-dark: #a8a295;
-  --kb-border-dark: #2e2b24;
-  --kb-primary-dark: #f5a623;
-  --kb-primary-fg-dark: #111110;
-  --kb-pay-dark: #ffb020;
-  --kb-pay-fg-dark: #111110;
-  --kb-ok-dark: #e8a838;
-  --kb-ok-surface-dark: #241d11;
-  --kb-warn-dark: #ffd066;
-  --kb-warn-surface-dark: #2d220d;
-  --kb-due-dark: #e06c5a;
-  --kb-due-surface-dark: #2e1613;
-
-  /* Raw matched Warm Parchment LIGHT values */
-  --kb-bg-light: #faf7f2;
+  /* Raw Concept 3 — Plum & Copper LIGHT values (default) */
+  --kb-bg-light: #faf6f4;
   --kb-card-light: #ffffff;
-  --kb-surface-alt-light: #f1ece3;
-  --kb-fg-light: #1a1712;
-  --kb-muted-fg-light: #5c5447;
-  --kb-border-light: #ddd5c7;
-  /* Nudged to #9A5800 so small links/labels clear WCAG AA (>=4.5:1) on white & parchment */
-  --kb-primary-light: #9a5800;
+  --kb-surface-alt-light: #f2ece9;
+  --kb-border-light: #e2d7d3;
+  --kb-fg-light: #26121d;
+  --kb-muted-fg-light: #66555e;
+  --kb-primary-light: #6e233f;
   --kb-primary-fg-light: #ffffff;
-  --kb-pay-light: #f5a623;
-  --kb-pay-fg-light: #111110;
-  --kb-ok-light: #8f5700;
-  --kb-ok-surface-light: #fdf3df;
-  --kb-warn-light: #9a5d00;
-  --kb-warn-surface-light: #fff2cc;
-  --kb-due-light: #a63228;
-  --kb-due-surface-light: #fbeae8;
+  --kb-pay-light: #b85234;
+  --kb-pay-hover-light: #a34429;
+  --kb-pay-fg-light: #ffffff;
+  --kb-ok-light: #9b4a26;
+  --kb-ok-dot-light: #c4683e;
+  --kb-ok-surface-light: #f7ece5;
+  --kb-warn-light: #8f5300;
+  --kb-warn-surface-light: #fcf0dc;
+  --kb-due-light: #a62336;
+  --kb-due-surface-light: #fceaed;
 
-  /* Semantic tokens (dark default) */
-  --background: var(--kb-bg-dark);
-  --foreground: var(--kb-fg-dark);
-  --card: var(--kb-card-dark);
-  --card-foreground: var(--kb-fg-dark);
-  --popover: var(--kb-card-dark);
-  --popover-foreground: var(--kb-fg-dark);
-  --primary: var(--kb-primary-dark);
-  --primary-foreground: var(--kb-primary-fg-dark);
-  --secondary: var(--kb-surface-alt-dark);
-  --secondary-foreground: var(--kb-fg-dark);
-  --muted: var(--kb-surface-alt-dark);
-  --muted-foreground: var(--kb-muted-fg-dark);
-  --accent: var(--kb-surface-alt-dark);
-  --accent-foreground: var(--kb-fg-dark);
-  --destructive: var(--kb-due-dark);
-  --destructive-foreground: #111110;
-  --border: var(--kb-border-dark);
-  --input: var(--kb-border-dark);
-  --ring: var(--kb-primary-dark);
+  --kb-rail-light: #2d1120;
+  --kb-rail-fg-light: #efe5e9;
+  --kb-rail-muted-light: #bfa8b2;
+  --kb-rail-border-light: #421d31;
+  --kb-rail-active-light: #b84758;
+  --kb-rail-active-fg-light: #ffffff;
+  --kb-rail-logout-border-light: #5e3046;
 
-  --kb-pay: var(--kb-pay-dark);
-  --kb-pay-foreground: var(--kb-pay-fg-dark);
-  --kb-due: var(--kb-due-dark);
-  --kb-due-surface: var(--kb-due-surface-dark);
-  --kb-ok: var(--kb-ok-dark);
-  --kb-ok-surface: var(--kb-ok-surface-dark);
-  --kb-warn: var(--kb-warn-dark);
-  --kb-warn-surface: var(--kb-warn-surface-dark);
+  /* Raw matched Warm Plum DARK values */
+  --kb-bg-dark: #140b10;
+  --kb-card-dark: #1e1219;
+  --kb-surface-alt-dark: #281a22;
+  --kb-border-dark: #3a2732;
+  --kb-fg-dark: #f6eff2;
+  --kb-muted-fg-dark: #b5a0aa;
+  --kb-primary-dark: #e27d8c;
+  --kb-primary-fg-dark: #1a0c14;
+  --kb-pay-dark: #d46d4d;
+  --kb-pay-hover-dark: #df7d5f;
+  --kb-pay-fg-dark: #140b10;
+  --kb-ok-dark: #df9068;
+  --kb-ok-dot-dark: #df9068;
+  --kb-ok-surface-dark: #2a1914;
+  --kb-warn-dark: #f0bd6e;
+  --kb-warn-surface-dark: #2b2012;
+  --kb-due-dark: #ee7a89;
+  --kb-due-surface-dark: #2f141b;
 
-  /* Motion budget: crisp micro-interactions (<150ms for POS taps) */
-  --kb-motion-fast: 100ms;
-  --kb-motion-total: 130ms;
-}
+  --kb-rail-dark: #11080d;
+  --kb-rail-fg-dark: #f6eff2;
+  --kb-rail-muted-dark: #b5a0aa;
+  --kb-rail-border-dark: #2e1b26;
+  --kb-rail-active-dark: #b84758;
+  --kb-rail-active-fg-dark: #ffffff;
+  --kb-rail-logout-border-dark: #5e3046;
 
-:root[data-theme="dark"] {
-  color-scheme: dark;
-}
-
-:root[data-theme="light"] {
-  color-scheme: light;
+  /* Semantic tokens (light default) */
   --background: var(--kb-bg-light);
   --foreground: var(--kb-fg-light);
   --card: var(--kb-card-light);
@@ -143,45 +133,115 @@
   --ring: var(--kb-primary-light);
 
   --kb-pay: var(--kb-pay-light);
+  --kb-pay-hover: var(--kb-pay-hover-light);
   --kb-pay-foreground: var(--kb-pay-fg-light);
   --kb-due: var(--kb-due-light);
   --kb-due-surface: var(--kb-due-surface-light);
   --kb-ok: var(--kb-ok-light);
+  --kb-ok-dot: var(--kb-ok-dot-light);
   --kb-ok-surface: var(--kb-ok-surface-light);
   --kb-warn: var(--kb-warn-light);
   --kb-warn-surface: var(--kb-warn-surface-light);
+
+  --kb-rail: var(--kb-rail-light);
+  --kb-rail-fg: var(--kb-rail-fg-light);
+  --kb-rail-muted: var(--kb-rail-muted-light);
+  --kb-rail-border: var(--kb-rail-border-light);
+  --kb-rail-active: var(--kb-rail-active-light);
+  --kb-rail-active-fg: var(--kb-rail-active-fg-light);
+  --kb-rail-logout-border: var(--kb-rail-logout-border-light);
+
+  /* Motion budget: crisp micro-interactions (<150ms for POS taps) */
+  --kb-motion-fast: 100ms;
+  --kb-motion-total: 130ms;
 }
 
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    --background: var(--kb-bg-light);
-    --foreground: var(--kb-fg-light);
-    --card: var(--kb-card-light);
-    --card-foreground: var(--kb-fg-light);
-    --popover: var(--kb-card-light);
-    --popover-foreground: var(--kb-fg-light);
-    --primary: var(--kb-primary-light);
-    --primary-foreground: var(--kb-primary-fg-light);
-    --secondary: var(--kb-surface-alt-light);
-    --secondary-foreground: var(--kb-fg-light);
-    --muted: var(--kb-surface-alt-light);
-    --muted-foreground: var(--kb-muted-fg-light);
-    --accent: var(--kb-surface-alt-light);
-    --accent-foreground: var(--kb-fg-light);
-    --destructive: var(--kb-due-light);
-    --destructive-foreground: #ffffff;
-    --border: var(--kb-border-light);
-    --input: var(--kb-border-light);
-    --ring: var(--kb-primary-light);
+:root[data-theme="light"] {
+  color-scheme: light;
+}
 
-    --kb-pay: var(--kb-pay-light);
-    --kb-pay-foreground: var(--kb-pay-fg-light);
-    --kb-due: var(--kb-due-light);
-    --kb-due-surface: var(--kb-due-surface-light);
-    --kb-ok: var(--kb-ok-light);
-    --kb-ok-surface: var(--kb-ok-surface-light);
-    --kb-warn: var(--kb-warn-light);
-    --kb-warn-surface: var(--kb-warn-surface-light);
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: var(--kb-bg-dark);
+  --foreground: var(--kb-fg-dark);
+  --card: var(--kb-card-dark);
+  --card-foreground: var(--kb-fg-dark);
+  --popover: var(--kb-card-dark);
+  --popover-foreground: var(--kb-fg-dark);
+  --primary: var(--kb-primary-dark);
+  --primary-foreground: var(--kb-primary-fg-dark);
+  --secondary: var(--kb-surface-alt-dark);
+  --secondary-foreground: var(--kb-fg-dark);
+  --muted: var(--kb-surface-alt-dark);
+  --muted-foreground: var(--kb-muted-fg-dark);
+  --accent: var(--kb-surface-alt-dark);
+  --accent-foreground: var(--kb-fg-dark);
+  --destructive: var(--kb-due-dark);
+  --destructive-foreground: #140b10;
+  --border: var(--kb-border-dark);
+  --input: var(--kb-border-dark);
+  --ring: var(--kb-primary-dark);
+
+  --kb-pay: var(--kb-pay-dark);
+  --kb-pay-hover: var(--kb-pay-hover-dark);
+  --kb-pay-foreground: var(--kb-pay-fg-dark);
+  --kb-due: var(--kb-due-dark);
+  --kb-due-surface: var(--kb-due-surface-dark);
+  --kb-ok: var(--kb-ok-dark);
+  --kb-ok-dot: var(--kb-ok-dot-dark);
+  --kb-ok-surface: var(--kb-ok-surface-dark);
+  --kb-warn: var(--kb-warn-dark);
+  --kb-warn-surface: var(--kb-warn-surface-dark);
+
+  --kb-rail: var(--kb-rail-dark);
+  --kb-rail-fg: var(--kb-rail-fg-dark);
+  --kb-rail-muted: var(--kb-rail-muted-dark);
+  --kb-rail-border: var(--kb-rail-border-dark);
+  --kb-rail-active: var(--kb-rail-active-dark);
+  --kb-rail-active-fg: var(--kb-rail-active-fg-dark);
+  --kb-rail-logout-border: var(--kb-rail-logout-border-dark);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --background: var(--kb-bg-dark);
+    --foreground: var(--kb-fg-dark);
+    --card: var(--kb-card-dark);
+    --card-foreground: var(--kb-fg-dark);
+    --popover: var(--kb-card-dark);
+    --popover-foreground: var(--kb-fg-dark);
+    --primary: var(--kb-primary-dark);
+    --primary-foreground: var(--kb-primary-fg-dark);
+    --secondary: var(--kb-surface-alt-dark);
+    --secondary-foreground: var(--kb-fg-dark);
+    --muted: var(--kb-surface-alt-dark);
+    --muted-foreground: var(--kb-muted-fg-dark);
+    --accent: var(--kb-surface-alt-dark);
+    --accent-foreground: var(--kb-fg-dark);
+    --destructive: var(--kb-due-dark);
+    --destructive-foreground: #140b10;
+    --border: var(--kb-border-dark);
+    --input: var(--kb-border-dark);
+    --ring: var(--kb-primary-dark);
+
+    --kb-pay: var(--kb-pay-dark);
+    --kb-pay-hover: var(--kb-pay-hover-dark);
+    --kb-pay-foreground: var(--kb-pay-fg-dark);
+    --kb-due: var(--kb-due-dark);
+    --kb-due-surface: var(--kb-due-surface-dark);
+    --kb-ok: var(--kb-ok-dark);
+    --kb-ok-dot: var(--kb-ok-dot-dark);
+    --kb-ok-surface: var(--kb-ok-surface-dark);
+    --kb-warn: var(--kb-warn-dark);
+    --kb-warn-surface: var(--kb-warn-surface-dark);
+
+    --kb-rail: var(--kb-rail-dark);
+    --kb-rail-fg: var(--kb-rail-fg-dark);
+    --kb-rail-muted: var(--kb-rail-muted-dark);
+    --kb-rail-border: var(--kb-rail-border-dark);
+    --kb-rail-active: var(--kb-rail-active-dark);
+    --kb-rail-active-fg: var(--kb-rail-active-fg-dark);
+    --kb-rail-logout-border: var(--kb-rail-logout-border-dark);
   }
 }
 
@@ -207,6 +267,12 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* Guarantee zero native OS-blue checkboxes/radios anywhere */
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--primary);
+  }
+
   /* Native app touch feel on interactive chrome & imagery */
   button,
   a,
@@ -215,7 +281,8 @@
   aside,
   img,
   [role="tab"],
-  [role="button"] {
+  [role="button"],
+  [role="switch"] {
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
@@ -240,7 +307,7 @@
     font-size: 1rem;
   }
 
-  /* Theme Chrome password manager & autofill to Saffron & Obsidian */
+  /* Theme Chrome password manager & autofill to Plum & Copper */
   input:-webkit-autofill,
   input:-webkit-autofill:hover,
   input:-webkit-autofill:focus,
@@ -261,7 +328,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle pulsing status dot for Online/Pending indicators */
+/* Subtle pulsing status dot for Online indicator */
 @keyframes kb-ping {
   75%,
   100% {

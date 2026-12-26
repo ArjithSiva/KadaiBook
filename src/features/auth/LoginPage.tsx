@@ -32,7 +32,7 @@ function BrandMark({ className = 'h-8 w-8' }: { className?: string }) {
       className={className}
       aria-hidden="true"
     >
-      <rect width="64" height="64" rx="14" fill="#0C0C0B" />
+      <rect width="64" height="64" rx="14" fill="#2D1120" />
       <rect
         x="2"
         y="2"
@@ -40,7 +40,7 @@ function BrandMark({ className = 'h-8 w-8' }: { className?: string }) {
         height="60"
         rx="12"
         fill="none"
-        stroke="#2E2B24"
+        stroke="#421D31"
         strokeWidth="2.5"
       />
       <rect
@@ -49,13 +49,11 @@ function BrandMark({ className = 'h-8 w-8' }: { className?: string }) {
         width="36"
         height="40"
         rx="6"
-        fill="#171715"
-        stroke="#2E2B24"
-        strokeWidth="2"
+        fill="#FFFFFF"
       />
-      <rect x="20" y="20" width="24" height="5" rx="2.5" fill="#F5A623" />
-      <rect x="20" y="29" width="18" height="4" rx="2" fill="#A8A295" />
-      <rect x="20" y="38" width="24" height="8" rx="3" fill="#FFB020" />
+      <rect x="20" y="20" width="24" height="5" rx="2.5" fill="#6E233F" />
+      <rect x="20" y="29" width="18" height="4" rx="2" fill="#BFA8B2" />
+      <rect x="20" y="38" width="24" height="8" rx="3" fill="#B85234" />
     </svg>
   );
 }
@@ -118,34 +116,34 @@ export function LoginPage() {
 
   return (
     <div className="grid min-h-dvh bg-background text-foreground lg:grid-cols-2">
-      {/* Left panel: Desktop/tablet Obsidian & Saffron brand showcase */}
-      <aside className="relative hidden overflow-hidden border-r border-[#2E2B24] bg-[#0C0C0B] text-[#F5F3EE] lg:flex lg:flex-col lg:justify-between lg:p-10 xl:p-14">
-        {/* Crisp subtle bronze ledger grid + warm ambient saffron glow (scoped strictly to /login) */}
+      {/* Left panel: Desktop/tablet Plum & Copper brand showcase */}
+      <aside className="relative hidden overflow-hidden border-r border-[#421D31] bg-[#2D1120] text-[#EFE5E9] lg:flex lg:flex-col lg:justify-between lg:p-10 xl:p-14">
+        {/* Crisp subtle aubergine ledger grid + warm ambient coral-rose glow (scoped strictly to /login) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-45"
+          className="pointer-events-none absolute inset-0 opacity-35"
           style={{
             backgroundImage:
-              'linear-gradient(to right, rgba(46,43,36,0.65) 1px, transparent 1px), linear-gradient(to bottom, rgba(46,43,36,0.65) 1px, transparent 1px)',
+              'linear-gradient(to right, rgba(191,168,178,0.22) 1px, transparent 1px), linear-gradient(to bottom, rgba(191,168,178,0.22) 1px, transparent 1px)',
             backgroundSize: '44px 44px',
           }}
         />
         <motion.div
           aria-hidden="true"
-          animate={{ opacity: [0.16, 0.24, 0.16], scale: [1, 1.05, 1] }}
+          animate={{ opacity: [0.18, 0.28, 0.18], scale: [1, 1.05, 1] }}
           transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
-          className="pointer-events-none absolute -top-28 -right-24 h-88 w-88 rounded-full bg-[#F5A623]/25 blur-3xl"
+          className="pointer-events-none absolute -top-28 -right-24 h-88 w-88 rounded-full bg-[#B84758]/30 blur-3xl"
         />
 
         {/* Wordmark */}
         <div className="relative z-10 flex items-center gap-3">
           <BrandMark className="h-10 w-10 shrink-0" />
-          <span className="text-2xl font-extrabold tracking-tight text-[#F5F3EE]">
+          <span className="text-2xl font-extrabold tracking-tight text-[#EFE5E9]">
             {t.appName}
           </span>
         </div>
 
-        {/* Headline, features & Obsidian mini receipt mockup */}
+        {/* Headline, features & crisp Plum & Copper receipt mockup */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -153,10 +151,10 @@ export function LoginPage() {
           className="relative z-10 my-8 flex flex-col gap-6"
         >
           <div className="max-w-lg">
-            <h1 className="m-0 text-3xl font-extrabold leading-tight tracking-tight text-[#F5F3EE] xl:text-4xl">
+            <h1 className="m-0 text-3xl font-extrabold leading-tight tracking-tight text-[#EFE5E9] xl:text-4xl">
               {t.screens.login.heroTagline}
             </h1>
-            <p className="m-0 mt-3 text-base leading-relaxed text-[#A8A295]">
+            <p className="m-0 mt-3 text-base leading-relaxed text-[#BFA8B2]">
               {t.screens.login.heroSubtitle}
             </p>
           </div>
@@ -165,24 +163,24 @@ export function LoginPage() {
             {features.map(({ icon: Icon, label }) => (
               <li
                 key={label}
-                className="flex items-center gap-2 rounded-lg border border-[#2E2B24] bg-[#171715] px-3 py-2.5 text-xs font-semibold text-[#F5F3EE]"
+                className="flex items-center gap-2 rounded-lg border border-[#421D31] bg-[#3A172A] px-3 py-2.5 text-xs font-semibold text-[#EFE5E9]"
               >
-                <Icon className="h-4 w-4 shrink-0 text-[#F5A623]" aria-hidden="true" />
+                <Icon className="h-4 w-4 shrink-0 text-[#E27D8C]" aria-hidden="true" />
                 <span className="truncate">{label}</span>
               </li>
             ))}
           </ul>
 
-          {/* Obsidian & Saffron receipt mockup */}
-          <div className="max-w-sm rounded-xl border border-[#2E2B24] bg-[#171715] p-4 text-[#F5F3EE]">
-            <div className="flex items-start justify-between gap-2 border-b border-dashed border-[#2E2B24] pb-2.5">
+          {/* Crisp light receipt card on aubergine showcase */}
+          <div className="max-w-sm rounded-xl border border-[#421D31] bg-[#FFFFFF] p-4 text-[#26121D]">
+            <div className="flex items-start justify-between gap-2 border-b border-dashed border-[#E2D7D3] pb-2.5">
               <div>
                 <div className="text-sm font-extrabold">Sri Lakshmi Stores</div>
-                <div className="font-mono text-[11px] font-medium text-[#A8A295] tabular-nums">
+                <div className="font-mono text-[11px] font-medium text-[#66555E] tabular-nums">
                   {t.screens.login.receiptSampleMeta}
                 </div>
               </div>
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#E8A838]/35 bg-[#241D11] px-2 py-0.5 text-[10px] font-bold text-[#E8A838]">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#C4683E]/35 bg-[#F7ECE5] px-2 py-0.5 text-[10px] font-bold text-[#9B4A26]">
                 <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                 UPI
               </span>
@@ -191,31 +189,31 @@ export function LoginPage() {
             <div className="my-2.5 flex flex-col gap-1.5 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <span>Ponni Rice (2 kg)</span>
-                <span className="font-semibold text-[#A8A295] tabular-nums">₹124.00</span>
+                <span className="font-semibold text-[#66555E] tabular-nums">₹124.00</span>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span>Toor Dal (1 kg)</span>
-                <span className="font-semibold text-[#A8A295] tabular-nums">₹145.00</span>
+                <span className="font-semibold text-[#66555E] tabular-nums">₹145.00</span>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span>Groundnut Oil (1 L)</span>
-                <span className="font-semibold text-[#A8A295] tabular-nums">₹190.00</span>
+                <span className="font-semibold text-[#66555E] tabular-nums">₹190.00</span>
               </div>
             </div>
 
-            <div className="flex items-center justify-between border-t border-dashed border-[#2E2B24] pt-2.5">
-              <span className="text-[11px] font-bold uppercase text-[#A8A295]">Total</span>
-              <span className="text-lg font-extrabold text-[#F5A623] tabular-nums">₹459.00</span>
+            <div className="flex items-center justify-between border-t border-dashed border-[#E2D7D3] pt-2.5">
+              <span className="text-[11px] font-bold uppercase text-[#66555E]">Total</span>
+              <span className="text-lg font-extrabold text-[#6E233F] tabular-nums">₹459.00</span>
             </div>
 
-            <div className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#FFB020] py-1.5 text-[11px] font-extrabold text-[#111110]">
+            <div className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#B85234] py-1.5 text-[11px] font-extrabold text-[#FFFFFF]">
               <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t.screens.login.receiptOfflineBadge}</span>
             </div>
           </div>
         </motion.div>
 
-        <div className="relative z-10 text-xs text-[#A8A295]">
+        <div className="relative z-10 text-xs text-[#BFA8B2]">
           {t.screens.login.footer}
         </div>
       </aside>

@@ -21,6 +21,7 @@ import { Badge } from '@/components/ui/badge';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 
 type ProductRow = Database['public']['Tables']['products']['Row'];
 type StockRow = Database['public']['Views']['product_stock_summary']['Row'];
@@ -626,24 +627,28 @@ export function ProductsPage() {
           </div>
 
           <div className="flex flex-wrap gap-4 py-1 text-sm font-semibold">
-            <label className="flex min-h-10 items-center gap-2">
-              <input
-                type="checkbox"
+            <div className="flex min-h-10 items-center gap-2.5">
+              <Switch
+                id="product-favorite-switch"
                 checked={isFavorite}
-                onChange={(e) => setIsFavorite(e.target.checked)}
-                className="h-5 w-5"
+                onCheckedChange={setIsFavorite}
+                aria-label="Favourite (quick tap)"
               />
-              <span>Favourite (quick tap)</span>
-            </label>
-            <label className="flex min-h-10 items-center gap-2">
-              <input
-                type="checkbox"
+              <label htmlFor="product-favorite-switch" className="cursor-pointer">
+                Favourite (quick tap)
+              </label>
+            </div>
+            <div className="flex min-h-10 items-center gap-2.5">
+              <Switch
+                id="product-public-switch"
                 checked={isPublic}
-                onChange={(e) => setIsPublic(e.target.checked)}
-                className="h-5 w-5"
+                onCheckedChange={setIsPublic}
+                aria-label="Show on public page"
               />
-              <span>Show on public page</span>
-            </label>
+              <label htmlFor="product-public-switch" className="cursor-pointer">
+                Show on public page
+              </label>
+            </div>
           </div>
 
           <Button type="submit" disabled={saving} className="w-full">

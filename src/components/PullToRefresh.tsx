@@ -25,16 +25,27 @@ export function PullToRefresh({
 
   const startYRef = useRef<number | null>(null);
   const triggeredRef = useRef(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
 
   const isOverlayOpen = () => {
     if (typeof document === 'undefined') return false;
     return document.querySelector('[role="dialog"], [data-base-ui-portal]') !== null;
   };
 
+  const isScrolledDown = () => {
+    if (typeof window !== 'undefined' && window.scrollY > 2) return true;
+    let node: HTMLElement | null = containerRef.current;
+    while (node) {
+      if (node.scrollTop > 2) return true;
+      node = node.parentElement;
+    }
+    return false;
+  };
+
   const handleTouchStart = useCallback(
     (e: React.TouchEvent<HTMLDivElement>) => {
       if (disabled || refreshing || isOverlayOpen()) return;
-      if (window.scrollY > 2) return;
+      if (isScrolledDown()) return;
       startYRef.current = e.touches[0]?.clientY ?? null;
       triggeredRef.current = false;
     },
@@ -44,7 +55,7 @@ export function PullToRefresh({
   const handleTouchMove = useCallback(
     (e: React.TouchEvent<HTMLDivElement>) => {
       if (disabled || refreshing || startYRef.current === null) return;
-      if (window.scrollY > 2) {
+      if (isScrolledDown()) {
         startYRef.current = null;
         setPullY(0);
         return;
@@ -95,6 +106,7 @@ export function PullToRefresh({
 
   return (
     <div
+      ref={containerRef}
       className={className}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
