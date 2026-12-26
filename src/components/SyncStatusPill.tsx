@@ -1,0 +1,106 @@
+import { useEffect, useState } from 'react';
+import { CloudOff, RefreshCw, Wifi } from 'lucide-react';
+import { useI18n } from '@/i18n/useI18n';
+import { subscribeOutboxCount, syncOutboxNow } from '@/lib/sync';
+import { cn } from '@/lib/utils';
+
+export interface SyncStatusPillProps {
+  className?: string;
+}
+
+export function SyncStatusPill({ className }: SyncStatusPillProps) {
+  const { t } = useI18n();
+  const [online, setOnline] = useState<boolean>(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine
+  );
+  const [pendingCount, setPendingCount] = useState(0);
+  const [syncing, setSyncing] = useState(false);
+
+  useEffect(() => {
+    const unsub = subscribeOutboxCount(setPendingCount);
+    const handleOnline = () => {
+      setOnline(true);
+      setSyncing(true);
+      void syncOutboxNow().finally(() => setSyncing(false));
+    };
+    const handleOffline = () => setOnline(false);
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    // Periodic retry every 30s if online and queue is non-empty
+    const interval = window.setInterval(() => {
+      if (navigator.onLine) {
+        void syncOutboxNow();
+      }
+    }, 30_000);
+
+    return () => {
+      unsub();
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      window.clearInterval(interval);
+    };
+  }, []);
+
+  const handleManualSync = () => {
+    if (!online || syncing || pendingCount === 0) return;
+    setSyncing(true);
+    void syncOutboxNow().finally(() => setSyncing(false));
+  };
+
+  if (!online) {
+    return (
+      <span
+        role="status"
+        className={cn(
+          'inline-flex min-h-8 items-center gap-1.5 rounded-md border border-kb-warn/40 bg-kb-warn-surface px-2 py-1 text-xs font-semibold text-kb-warn tabular-nums',
+          className
+        )}
+      >
+        <CloudOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span className="whitespace-nowrap">
+          {pendingCount > 0 ? `${t.status.offline} · ${pendingCount}` : t.status.offline}
+        </span>
+      </span>
+    );
+  }
+
+  if (pendingCount > 0) {
+    const label =
+      pendingCount === 1
+        ? t.status.pendingSingular
+        : t.status.pendingPlural.replace('{count}', String(pendingCount));
+    return (
+      <button
+        type="button"
+        onClick={handleManualSync}
+        title={label}
+        aria-label={`${label}. Tap to sync now.`}
+        className={cn(
+          'inline-flex min-h-8 items-center gap-1.5 rounded-md border border-kb-warn/40 bg-kb-warn-surface px-2 py-1 text-xs font-semibold text-kb-warn tabular-nums',
+          className
+        )}
+      >
+        <RefreshCw
+          className={cn('h-3.5 w-3.5 shrink-0', syncing && 'animate-spin')}
+          aria-hidden="true"
+        />
+        <span className="whitespace-nowrap">{pendingCount} waiting</span>
+      </button>
+    );
+  }
+
+  return (
+    <span
+      role="status"
+      className={cn(
+        'inline-flex min-h-8 items-center gap-1.5 rounded-md border border-kb-ok/30 bg-kb-ok-surface px-2 py-1 text-xs font-semibold text-kb-ok',
+        className
+      )}
+    >
+      <Wifi className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <span className="whitespace-nowrap">{t.status.online}</span>
+    </span>
+  );
+}

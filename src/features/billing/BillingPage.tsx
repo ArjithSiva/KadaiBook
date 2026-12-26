@@ -1,0 +1,1068 @@
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
+import { useAutoAnimate } from '@formkit/auto-animate/react';
+import {
+  Ban,
+  Banknote,
+  CheckCircle2,
+  MessageCircle,
+  Minus,
+  Plus,
+  Printer,
+  QrCode,
+  ReceiptText,
+  Scale,
+  ScanBarcode,
+  Search,
+  Split,
+  Trash2,
+  UserPlus,
+  UserRound,
+} from 'lucide-react';
+import { useAuth } from '@/features/auth/AuthContext';
+import { useI18n } from '@/i18n/useI18n';
+import { getSupabaseClient } from '@/lib/supabase';
+import {
+  calcBillTotalPaise,
+  calcDiscountPaise,
+  calcLineTotalPaise,
+  calcSubtotalPaise,
+  formatPaise,
+  rupeesToPaise,
+  validateSplitPayments,
+  type DiscountInput,
+  type PaymentSplit,
+} from '@/lib/money';
+import { getDeviceCode, nextBillNumber } from '@/lib/device';
+import { offlineDb } from '@/lib/db';
+import { enqueueOutbox, isNetworkError } from '@/lib/sync';
+import { buildWhatsAppBillUrl } from '@/lib/whatsapp';
+import type { Database, Json } from '@/lib/database.types';
+import { Badge } from '@/components/ui/badge';
+import { BottomSheet } from '@/components/ui/bottom-sheet';
+import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { QtySheet } from './QtySheet';
+import { UpiQrSheet } from './UpiQrSheet';
+
+const BarcodeScannerSheet = lazy(() =>
+  import('@/components/BarcodeScannerSheet').then((m) => ({
+    default: m.BarcodeScannerSheet,
+  }))
+);
+
+type ProductRow = Database['public']['Tables']['products']['Row'];
+type CustomerRow = Database['public']['Tables']['customers']['Row'];
+type BillRow = Database['public']['Tables']['bills']['Row'];
+
+interface CartItem {
+  id: string;
+  product: ProductRow;
+  qty: number;
+}
+
+type PayChoice = 'cash' | 'upi' | 'credit' | 'split';
+
+interface CompletedBillInfo {
+  bill: BillRow;
+  waUrl: string;
+}
+
+export function BillingPage() {
+  const { membership, shop } = useAuth();
+  const { locale } = useI18n();
+  const [cartListRef] = useAutoAnimate<HTMLUListElement>();
+
+  const [tab, setTab] = useState<'new' | 'recent'>('new');
+  const [products, setProducts] = useState<ProductRow[]>([]);
+  const [customers, setCustomers] = useState<CustomerRow[]>([]);
+  const [recentBills, setRecentBills] = useState<BillRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [discountMode, setDiscountMode] = useState<'none' | 'flat' | 'percent'>('none');
+  const [discountVal, setDiscountVal] = useState('');
+  const [customerId, setCustomerId] = useState<string>('');
+  const [payChoice, setPayChoice] = useState<PayChoice>('cash');
+  const [splitCash, setSplitCash] = useState('');
+  const [splitUpi, setSplitUpi] = useState('');
+  const [splitCredit, setSplitCredit] = useState('');
+
+  const [qtyTarget, setQtyTarget] = useState<CartItem | null>(null);
+  const [qrOpen, setQrOpen] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [completed, setCompleted] = useState<CompletedBillInfo | null>(null);
+
+  // Quick inline customer add
+  const [custSheetOpen, setCustSheetOpen] = useState(false);
+  const [newCustName, setNewCustName] = useState('');
+  const [newCustPhone, setNewCustPhone] = useState('');
+
+  // Void bill dialog
+  const [voidTarget, setVoidTarget] = useState<BillRow | null>(null);
+  const [voidReason, setVoidReason] = useState('');
+  const [voiding, setVoiding] = useState(false);
+
+  const loadData = useCallback(async () => {
+    if (!membership) return;
+    setLoading(true);
+    try {
+      if (navigator.onLine) {
+        const supabase = getSupabaseClient();
+        const [prodRes, custRes, billRes] = await Promise.all([
+          supabase
+            .from('products')
+            .select('*')
+            .eq('shop_id', membership.shopId)
+            .eq('is_active', true)
+            .order('is_favorite', { ascending: false })
+            .order('name', { ascending: true }),
+          supabase
+            .from('customers')
+            .select('*')
+            .eq('shop_id', membership.shopId)
+            .order('name', { ascending: true }),
+          supabase
+            .from('bills')
+            .select('*')
+            .eq('shop_id', membership.shopId)
+            .order('billed_at', { ascending: false })
+            .limit(20),
+        ]);
+        if (prodRes.error) throw prodRes.error;
+        if (custRes.error) throw custRes.error;
+        if (billRes.error) throw billRes.error;
+        setProducts(prodRes.data ?? []);
+        setCustomers(custRes.data ?? []);
+        setRecentBills(billRes.data ?? []);
+
+        // Refresh offline Dexie cache silently for airplane-mode billing
+        if (prodRes.data && prodRes.data.length > 0) {
+          await offlineDb.products.bulkPut(
+            prodRes.data.map((p) => ({ ...p, stock_qty: 0 }))
+          );
+        }
+        if (custRes.data && custRes.data.length > 0) {
+          await offlineDb.customers.bulkPut(
+            custRes.data.map((c) => ({ ...c, due_paise: 0 }))
+          );
+        }
+      } else {
+        const [cachedProds, cachedCusts] = await Promise.all([
+          offlineDb.products.where('shop_id').equals(membership.shopId).toArray(),
+          offlineDb.customers.where('shop_id').equals(membership.shopId).toArray(),
+        ]);
+        setProducts(cachedProds);
+        setCustomers(cachedCusts);
+      }
+    } catch (err) {
+      // Fallback to Dexie cache if offline/network dropped mid-request
+      const [cachedProds, cachedCusts] = await Promise.all([
+        offlineDb.products.where('shop_id').equals(membership.shopId).toArray(),
+        offlineDb.customers.where('shop_id').equals(membership.shopId).toArray(),
+      ]);
+      if (cachedProds.length > 0) {
+        setProducts(cachedProds);
+        setCustomers(cachedCusts);
+      } else {
+        setError(err instanceof Error ? err.message : 'Failed to load billing data');
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [membership]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  const favorites = useMemo(() => products.filter((p) => p.is_favorite).slice(0, 8), [products]);
+
+  const searchResults = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return [];
+    return products
+      .filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          p.name_ta.toLowerCase().includes(q) ||
+          (p.barcode ?? '').toLowerCase().includes(q)
+      )
+      .slice(0, 8);
+  }, [products, search]);
+
+  const addProduct = (product: ProductRow) => {
+    setCompleted(null);
+    setError(null);
+    setCart((prev) => {
+      const idx = prev.findIndex((x) => x.product.id === product.id);
+      if (idx === -1) {
+        return [...prev, { id: crypto.randomUUID(), product, qty: 1 }];
+      }
+      return prev.map((x, i) =>
+        i === idx ? { ...x, qty: Math.round((x.qty + 1) * 1000) / 1000 } : x
+      );
+    });
+    setSearch('');
+  };
+
+  const updateCartQty = (productId: string, nextQty: number) => {
+    setCart((prev) => {
+      if (nextQty <= 0) return prev.filter((x) => x.product.id !== productId);
+      return prev.map((x) =>
+        x.product.id === productId
+          ? { ...x, qty: Math.round(nextQty * 1000) / 1000 }
+          : x
+      );
+    });
+  };
+
+  const lineItems = useMemo(
+    () =>
+      cart.map((c) => ({
+        ...c,
+        lineTotalPaise: calcLineTotalPaise(c.product.price_paise, c.qty),
+      })),
+    [cart]
+  );
+
+  const subtotalPaise = useMemo(
+    () => calcSubtotalPaise(lineItems.map((x) => x.lineTotalPaise)),
+    [lineItems]
+  );
+
+  const discountPaise = useMemo(() => {
+    if (discountMode === 'none' || !discountVal.trim()) return 0;
+    try {
+      const input: DiscountInput =
+        discountMode === 'flat'
+          ? { type: 'flat', amountPaise: rupeesToPaise(discountVal) }
+          : { type: 'percent', percent: Number(discountVal) };
+      return calcDiscountPaise(subtotalPaise, input);
+    } catch {
+      return 0;
+    }
+  }, [discountMode, discountVal, subtotalPaise]);
+
+  const totalPaise = useMemo(
+    () => calcBillTotalPaise(subtotalPaise, discountPaise),
+    [subtotalPaise, discountPaise]
+  );
+
+  const buildPaymentsList = (): PaymentSplit[] => {
+    if (payChoice === 'cash') return [{ mode: 'cash', amountPaise: totalPaise }];
+    if (payChoice === 'upi') return [{ mode: 'upi', amountPaise: totalPaise }];
+    if (payChoice === 'credit') return [{ mode: 'credit', amountPaise: totalPaise }];
+
+    const splits: PaymentSplit[] = [];
+    const safePaise = (s: string) => {
+      if (!s.trim()) return 0;
+      try {
+        return rupeesToPaise(s);
+      } catch {
+        return -1;
+      }
+    };
+    const c = safePaise(splitCash);
+    const u = safePaise(splitUpi);
+    const cr = safePaise(splitCredit);
+    if (c !== 0) splits.push({ mode: 'cash', amountPaise: c });
+    if (u !== 0) splits.push({ mode: 'upi', amountPaise: u });
+    if (cr !== 0) splits.push({ mode: 'credit', amountPaise: cr });
+    return splits;
+  };
+
+  const upiAmountPaise = useMemo(() => {
+    if (payChoice === 'upi') return totalPaise;
+    if (payChoice === 'split' && splitUpi.trim()) {
+      try {
+        return rupeesToPaise(splitUpi);
+      } catch {
+        return 0;
+      }
+    }
+    return 0;
+  }, [payChoice, splitUpi, totalPaise]);
+
+  const commitBill = async () => {
+    if (!membership || !shop) return;
+    setError(null);
+    if (lineItems.length === 0) {
+      setError('Add at least one item to the bill.');
+      return;
+    }
+
+    const payments = buildPaymentsList();
+    const check = validateSplitPayments(totalPaise, payments, customerId || null);
+    if (!check.valid) {
+      setError(check.reason ?? 'Invalid payment split');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const deviceCode = getDeviceCode();
+      const billNumber = nextBillNumber(membership.shopId, deviceCode);
+      const billId = crypto.randomUUID();
+      const payload = {
+        id: billId,
+        shop_id: membership.shopId,
+        number: billNumber,
+        device_code: deviceCode,
+        customer_id: customerId || null,
+        discount_paise: discountPaise,
+        billed_at: new Date().toISOString(),
+        items: lineItems.map((l) => ({
+          id: crypto.randomUUID(),
+          product_id: l.product.id,
+          name_snapshot: l.product.name,
+          unit_snapshot: l.product.unit,
+          qty: l.qty,
+          price_paise: l.product.price_paise,
+          line_total_paise: l.lineTotalPaise,
+        })),
+        payments: payments.map((p) => ({
+          id: crypto.randomUUID(),
+          mode: p.mode,
+          amount_paise: p.amountPaise,
+        })),
+      };
+
+      const queueLocally = async () => {
+        await enqueueOutbox(
+          billId,
+          membership.shopId,
+          'post_bill',
+          payload as unknown as Record<string, unknown>
+        );
+        const offlineBill: BillRow = {
+          id: billId,
+          shop_id: membership.shopId,
+          number: billNumber,
+          device_code: deviceCode,
+          customer_id: customerId || null,
+          subtotal_paise: subtotalPaise,
+          discount_paise: discountPaise,
+          total_paise: totalPaise,
+          status: 'posted',
+          void_reason: null,
+          voided_by: null,
+          voided_at: null,
+          created_by: membership.shopId,
+          billed_at: payload.billed_at,
+          created_at: payload.billed_at,
+        };
+        const selectedCust = customers.find((c) => c.id === customerId);
+        const waUrl = buildWhatsAppBillUrl({
+          shopName: shop.name,
+          billNumber,
+          totalPaise,
+          discountPaise,
+          customerPhone: selectedCust?.phone,
+          paymentSummary: payments
+            .map((p) => `${p.mode.toUpperCase()} ${formatPaise(p.amountPaise)}`)
+            .join(', '),
+          items: lineItems.map((l) => ({
+            name: locale === 'ta' && l.product.name_ta ? l.product.name_ta : l.product.name,
+            qty: l.qty,
+            unit: l.product.unit,
+            lineTotalPaise: l.lineTotalPaise,
+          })),
+        });
+        setCompleted({ bill: offlineBill, waUrl });
+        setCart([]);
+        setDiscountMode('none');
+        setDiscountVal('');
+        setSplitCash('');
+        setSplitUpi('');
+        setSplitCredit('');
+        setQrOpen(false);
+      };
+
+      if (!navigator.onLine) {
+        await queueLocally();
+        return;
+      }
+
+      try {
+        const supabase = getSupabaseClient();
+        const { data: savedBill, error: rpcErr } = await supabase.rpc('post_bill', {
+          payload: payload as unknown as Json,
+        });
+        if (rpcErr) throw rpcErr;
+
+        const selectedCust = customers.find((c) => c.id === customerId);
+        const waUrl = buildWhatsAppBillUrl({
+          shopName: shop.name,
+          billNumber: savedBill.number,
+          totalPaise: savedBill.total_paise,
+          discountPaise: savedBill.discount_paise,
+          customerPhone: selectedCust?.phone,
+          paymentSummary: payments
+            .map((p) => `${p.mode.toUpperCase()} ${formatPaise(p.amountPaise)}`)
+            .join(', '),
+          items: lineItems.map((l) => ({
+            name: locale === 'ta' && l.product.name_ta ? l.product.name_ta : l.product.name,
+            qty: l.qty,
+            unit: l.product.unit,
+            lineTotalPaise: l.lineTotalPaise,
+          })),
+        });
+
+        setCompleted({ bill: savedBill, waUrl });
+        setCart([]);
+        setDiscountMode('none');
+        setDiscountVal('');
+        setSplitCash('');
+        setSplitUpi('');
+        setSplitCredit('');
+        setQrOpen(false);
+        await loadData();
+      } catch (rpcCatchErr) {
+        if (isNetworkError(rpcCatchErr)) {
+          await queueLocally();
+          return;
+        }
+        throw rpcCatchErr;
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to post bill');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handlePayClick = () => {
+    setError(null);
+    if (lineItems.length === 0) {
+      setError('Add at least one item to the bill.');
+      return;
+    }
+    const payments = buildPaymentsList();
+    const check = validateSplitPayments(totalPaise, payments, customerId || null);
+    if (!check.valid) {
+      setError(check.reason ?? 'Invalid payment split');
+      return;
+    }
+    if (upiAmountPaise > 0) {
+      setQrOpen(true);
+      return;
+    }
+    void commitBill();
+  };
+
+  const handleAddCustomer = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!membership || !newCustName.trim()) return;
+    try {
+      const supabase = getSupabaseClient();
+      const { data: created, error: insErr } = await supabase
+        .from('customers')
+        .insert({
+          shop_id: membership.shopId,
+          name: newCustName.trim(),
+          phone: newCustPhone.trim() || null,
+        })
+        .select('*')
+        .single();
+      if (insErr) throw insErr;
+      setCustomers((prev) => [...prev, created]);
+      setCustomerId(created.id);
+      setNewCustName('');
+      setNewCustPhone('');
+      setCustSheetOpen(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not add customer');
+    }
+  };
+
+  const handleConfirmVoid = async () => {
+    if (!voidTarget) return;
+    setVoiding(true);
+    setError(null);
+    try {
+      const supabase = getSupabaseClient();
+      const { error: voidErr } = await supabase.rpc('void_bill', {
+        p_bill_id: voidTarget.id,
+        p_reason: voidReason.trim() || 'Cancelled at counter',
+      });
+      if (voidErr) throw voidErr;
+      setVoidTarget(null);
+      setVoidReason('');
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to void bill');
+    } finally {
+      setVoiding(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
+      {/* Mode switcher */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="inline-flex overflow-hidden rounded-md border border-border bg-card">
+          <button
+            type="button"
+            onClick={() => setTab('new')}
+            aria-pressed={tab === 'new'}
+            className={`min-h-10 px-4 text-xs font-bold transition-colors duration-[110ms] ${
+              tab === 'new'
+                ? 'bg-primary text-primary-foreground'
+                : 'text-foreground hover:bg-secondary'
+            }`}
+          >
+            {locale === 'ta' ? 'புதிய பில்' : 'New bill'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('recent')}
+            aria-pressed={tab === 'recent'}
+            className={`inline-flex min-h-10 items-center gap-1.5 px-4 text-xs font-bold transition-colors duration-[110ms] ${
+              tab === 'recent'
+                ? 'bg-primary text-primary-foreground'
+                : 'text-foreground hover:bg-secondary'
+            }`}
+          >
+            <ReceiptText className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{locale === 'ta' ? 'சமீபத்திய பில்கள்' : 'Recent bills'}</span>
+          </button>
+        </div>
+        <span className="text-xs font-semibold text-muted-foreground tabular-nums">
+          Device {getDeviceCode()}
+        </span>
+      </div>
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-md border border-kb-due/40 bg-kb-due-surface p-2.5 text-xs font-semibold text-kb-due"
+        >
+          {error}
+        </div>
+      )}
+
+      {completed && tab === 'new' && (
+        <section
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-kb-ok/40 bg-kb-ok-surface p-3"
+        >
+          <div className="flex items-center gap-2 text-kb-ok">
+            <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <div>
+              <div className="text-sm font-bold">
+                Bill #{completed.bill.number} saved
+              </div>
+              <div className="text-xs font-semibold tabular-nums">
+                {formatPaise(completed.bill.total_paise)}
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              to={`/bill/${completed.bill.id}/print`}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-border bg-background px-3 text-xs font-bold text-foreground no-underline"
+            >
+              <Printer className="h-4 w-4" aria-hidden="true" />
+              Print 58 mm
+            </Link>
+            <a
+              href={completed.waUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-border bg-background px-3 text-xs font-bold text-foreground no-underline"
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              WhatsApp
+            </a>
+          </div>
+        </section>
+      )}
+
+      {tab === 'recent' ? (
+        <section className="overflow-hidden rounded-lg border border-border bg-card">
+          {recentBills.length === 0 ? (
+            <p className="m-0 p-6 text-center text-sm text-muted-foreground">
+              No bills posted yet.
+            </p>
+          ) : (
+            <ul className="m-0 list-none divide-y divide-border p-0">
+              {recentBills.map((b) => (
+                <li
+                  key={b.id}
+                  className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-3"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold tabular-nums">#{b.number}</span>
+                      <Badge variant={b.status === 'void' ? 'due' : 'ok'}>
+                        {b.status === 'void' ? 'Void' : 'Posted'}
+                      </Badge>
+                    </div>
+                    <div className="text-xs text-muted-foreground tabular-nums">
+                      {new Date(b.billed_at).toLocaleString('en-IN')}
+                      {b.void_reason ? ` · ${b.void_reason}` : ''}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <span className="text-base font-extrabold tabular-nums">
+                      {formatPaise(b.total_paise)}
+                    </span>
+                    <Link
+                      to={`/bill/${b.id}/print`}
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-background text-foreground"
+                      aria-label={`Print bill ${b.number}`}
+                    >
+                      <Printer className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                    {b.status === 'posted' && (
+                      <Button
+                        variant="due"
+                        size="sm"
+                        onClick={() => {
+                          setVoidTarget(b);
+                          setVoidReason('');
+                        }}
+                      >
+                        <Ban className="h-3.5 w-3.5" aria-hidden="true" />
+                        Void
+                      </Button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-[1.25fr_1fr]">
+          {/* Left column: Search, Favourites, Cart */}
+          <div className="flex flex-col gap-3">
+            {/* Instant search + camera barcode scan */}
+            <div className="relative flex gap-2">
+              <div className="relative flex-1">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={
+                    locale === 'ta'
+                      ? 'பொருள் அல்லது பார்கோடு தேடு...'
+                      : 'Search item (EN / தமிழ்) or barcode...'
+                  }
+                  className="pl-9"
+                  aria-label="Search item"
+                />
+              </div>
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => setScannerOpen(true)}
+                aria-label={locale === 'ta' ? 'பார்கோடு ஸ்கேன்' : 'Scan barcode'}
+              >
+                <ScanBarcode className="h-5 w-5" aria-hidden="true" />
+              </Button>
+              {searchResults.length > 0 && (
+                <ul className="absolute right-0 left-0 z-20 m-0 mt-1 list-none divide-y divide-border overflow-hidden rounded-md border border-border bg-card p-0">
+                  {searchResults.map((p) => (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        onClick={() => addProduct(p)}
+                        className="flex min-h-12 w-full items-center justify-between px-3 text-left text-sm hover:bg-secondary"
+                      >
+                        <span className="font-semibold">
+                          {locale === 'ta' && p.name_ta ? p.name_ta : p.name}
+                        </span>
+                        <span className="font-bold tabular-nums">
+                          {formatPaise(p.price_paise)}/{p.unit}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {/* One-tap Favourites */}
+            {favorites.length > 0 && (
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Favourites">
+                {favorites.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => addProduct(p)}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-border bg-secondary px-3 text-xs font-bold text-foreground transition-transform duration-[100ms] active:scale-[0.97]"
+                  >
+                    <Plus className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                    <span>{locale === 'ta' && p.name_ta ? p.name_ta : p.name}</span>
+                    <span className="text-muted-foreground tabular-nums">
+                      {formatPaise(p.price_paise)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Cart rows */}
+            <div className="overflow-hidden rounded-lg border border-border bg-card">
+              {loading ? (
+                <p className="m-0 p-6 text-center text-sm text-muted-foreground">
+                  Loading items...
+                </p>
+              ) : lineItems.length === 0 ? (
+                <p className="m-0 p-6 text-center text-sm text-muted-foreground">
+                  {locale === 'ta'
+                    ? 'பில் போட மேலே உள்ள பொருளைத் தட்டவும்.'
+                    : 'Tap a favourite or search above to add items.'}
+                </p>
+              ) : (
+                <ul ref={cartListRef} className="m-0 list-none divide-y divide-border p-0">
+                  {lineItems.map((item) => (
+                    <li
+                      key={item.id}
+                      className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-bold">
+                          {locale === 'ta' && item.product.name_ta
+                            ? item.product.name_ta
+                            : item.product.name}
+                        </div>
+                        <div className="text-xs text-muted-foreground tabular-nums">
+                          {formatPaise(item.product.price_paise)} / {item.product.unit} ={' '}
+                          <strong className="text-foreground">
+                            {formatPaise(item.lineTotalPaise)}
+                          </strong>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => updateCartQty(item.product.id, item.qty - 1)}
+                          aria-label={`Decrease ${item.product.name}`}
+                          className="flex h-11 w-10 items-center justify-center rounded-md border border-border bg-background hover:bg-secondary"
+                        >
+                          {item.qty <= 1 ? (
+                            <Trash2 className="h-4 w-4 text-kb-due" aria-hidden="true" />
+                          ) : (
+                            <Minus className="h-4 w-4" aria-hidden="true" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setQtyTarget(item)}
+                          className="flex min-h-11 min-w-14 items-center justify-center gap-1 rounded-md border border-border bg-secondary px-2 text-xs font-bold tabular-nums"
+                          aria-label={`Change quantity for ${item.product.name}`}
+                        >
+                          <Scale className="h-3 w-3 opacity-70" aria-hidden="true" />
+                          <span>{item.qty}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateCartQty(item.product.id, item.qty + 1)}
+                          aria-label={`Increase ${item.product.name}`}
+                          className="flex h-11 w-10 items-center justify-center rounded-md bg-primary text-primary-foreground"
+                        >
+                          <Plus className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+
+          {/* Right column: Discount, Customer, Payment, Total + Pay */}
+          <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3.5">
+            {/* Customer selector + inline quick add */}
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                Customer (required for credit)
+              </label>
+              <div className="flex gap-1.5">
+                <select
+                  value={customerId}
+                  onChange={(e) => setCustomerId(e.target.value)}
+                  className="min-h-12 flex-1 rounded-md border border-input bg-background px-2.5 text-sm"
+                  aria-label="Select customer"
+                >
+                  <option value="">Walk-in customer</option>
+                  {customers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setCustSheetOpen(true)}
+                  aria-label="Quick add customer"
+                >
+                  <UserPlus className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </div>
+            </div>
+
+            {/* Discount */}
+            <div className="flex flex-col gap-1">
+              <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                Discount
+              </span>
+              <div className="flex gap-1.5">
+                {(['none', 'flat', 'percent'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setDiscountMode(m)}
+                    className={`min-h-10 flex-1 rounded-md border text-xs font-bold ${
+                      discountMode === m
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-border bg-background text-foreground'
+                    }`}
+                  >
+                    {m === 'none' ? 'None' : m === 'flat' ? '₹ Flat' : '% Off'}
+                  </button>
+                ))}
+              </div>
+              {discountMode !== 'none' && (
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.01"
+                  value={discountVal}
+                  onChange={(e) => setDiscountVal(e.target.value)}
+                  placeholder={discountMode === 'flat' ? 'Discount in ₹' : 'Discount %'}
+                  className="mt-1 tabular-nums"
+                />
+              )}
+            </div>
+
+            {/* Payment mode */}
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                Payment mode
+              </span>
+              <div className="grid grid-cols-4 gap-1.5">
+                {(
+                  [
+                    ['cash', 'Cash', Banknote],
+                    ['upi', 'UPI', QrCode],
+                    ['credit', 'Credit', UserRound],
+                    ['split', 'Split', Split],
+                  ] as const
+                ).map(([id, label, Icon]) => {
+                  const active = payChoice === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setPayChoice(id)}
+                      aria-pressed={active}
+                      className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-md border text-[11px] font-bold ${
+                        active
+                          ? id === 'credit'
+                            ? 'border-kb-due bg-kb-due-surface text-kb-due'
+                            : 'border-primary bg-kb-ok-surface text-kb-ok'
+                          : 'border-border bg-background text-foreground'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {payChoice === 'split' && (
+                <div className="mt-1 grid grid-cols-3 gap-1.5">
+                  <Input
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="0.01"
+                    placeholder="Cash ₹"
+                    value={splitCash}
+                    onChange={(e) => setSplitCash(e.target.value)}
+                    className="text-xs tabular-nums"
+                  />
+                  <Input
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="0.01"
+                    placeholder="UPI ₹"
+                    value={splitUpi}
+                    onChange={(e) => setSplitUpi(e.target.value)}
+                    className="text-xs tabular-nums"
+                  />
+                  <Input
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="0.01"
+                    placeholder="Credit ₹"
+                    value={splitCredit}
+                    onChange={(e) => setSplitCredit(e.target.value)}
+                    className="text-xs tabular-nums"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Running Total + Pay button */}
+            <div className="mt-auto border-t border-border pt-3">
+              <div className="mb-1 flex justify-between text-xs text-muted-foreground tabular-nums">
+                <span>Subtotal</span>
+                <span>{formatPaise(subtotalPaise)}</span>
+              </div>
+              {discountPaise > 0 && (
+                <div className="mb-1 flex justify-between text-xs text-kb-ok tabular-nums">
+                  <span>Discount</span>
+                  <span>-{formatPaise(discountPaise)}</span>
+                </div>
+              )}
+
+              <div className="mt-2 flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-[11px] font-semibold uppercase text-muted-foreground">
+                    Total to pay
+                  </div>
+                  <div
+                    key={totalPaise}
+                    className="kb-total-bump text-4xl font-extrabold leading-none tabular-nums"
+                  >
+                    {formatPaise(totalPaise)}
+                  </div>
+                </div>
+                <Button
+                  variant="pay"
+                  disabled={submitting || lineItems.length === 0}
+                  onClick={handlePayClick}
+                  className="min-w-28 text-base"
+                >
+                  {submitting ? 'Saving...' : upiAmountPaise > 0 ? 'Show QR' : 'Pay'}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Loose quantity BottomSheet */}
+      <QtySheet
+        open={Boolean(qtyTarget)}
+        onOpenChange={(open) => {
+          if (!open) setQtyTarget(null);
+        }}
+        productName={qtyTarget?.product.name ?? ''}
+        unit={qtyTarget?.product.unit ?? 'kg'}
+        initialQty={qtyTarget?.qty ?? 1}
+        onApply={(qty) => {
+          if (qtyTarget) updateCartQty(qtyTarget.product.id, qty);
+        }}
+      />
+
+      {/* Exact-amount UPI QR BottomSheet */}
+      <UpiQrSheet
+        open={qrOpen}
+        onOpenChange={setQrOpen}
+        upiId={shop?.upi_id}
+        shopName={shop?.name ?? 'KadaiBook'}
+        amountPaise={upiAmountPaise}
+        billNumber={`${getDeviceCode()}-next`}
+        confirming={submitting}
+        onConfirmReceived={() => void commitBill()}
+      />
+
+      {/* Quick inline add customer */}
+      <BottomSheet
+        open={custSheetOpen}
+        onOpenChange={setCustSheetOpen}
+        title="Add customer"
+        description="Save a customer for credit bills or WhatsApp receipts."
+      >
+        <form onSubmit={handleAddCustomer} className="flex flex-col gap-3">
+          <Input
+            required
+            placeholder="Customer name"
+            value={newCustName}
+            onChange={(e) => setNewCustName(e.target.value)}
+          />
+          <Input
+            type="tel"
+            placeholder="Phone number (optional)"
+            value={newCustPhone}
+            onChange={(e) => setNewCustPhone(e.target.value)}
+          />
+          <Button type="submit" className="w-full">
+            Save customer
+          </Button>
+        </form>
+      </BottomSheet>
+
+      {/* Void bill confirmation Dialog */}
+      <Dialog
+        open={Boolean(voidTarget)}
+        onOpenChange={(open) => {
+          if (!open) setVoidTarget(null);
+        }}
+        title={voidTarget ? `Void bill #${voidTarget.number}?` : 'Void bill'}
+        description="Bills are never deleted. Voiding appends reversing stock, payment, and credit rows."
+      >
+        <div className="flex flex-col gap-3">
+          <Input
+            placeholder="Reason (e.g. Customer returned items)"
+            value={voidReason}
+            onChange={(e) => setVoidReason(e.target.value)}
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setVoidTarget(null)}>
+              Cancel
+            </Button>
+            <Button variant="due" disabled={voiding} onClick={() => void handleConfirmVoid()}>
+              {voiding ? 'Voiding...' : 'Confirm Void'}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      {scannerOpen && (
+        <Suspense fallback={null}>
+          <BarcodeScannerSheet
+            open={scannerOpen}
+            onOpenChange={setScannerOpen}
+            onScan={(code) => {
+              const cleaned = code.trim().toLowerCase();
+              const match = products.find(
+                (p) => (p.barcode ?? '').trim().toLowerCase() === cleaned
+              );
+              if (match) {
+                addProduct(match);
+              } else {
+                setError(
+                  locale === 'ta'
+                    ? `பார்கோடு "${code}" கொண்ட பொருள் கிடைக்கவில்லை.`
+                    : `No product found with barcode "${code}".`
+                );
+                setSearch(code);
+              }
+            }}
+          />
+        </Suspense>
+      )}
+    </div>
+  );
+}

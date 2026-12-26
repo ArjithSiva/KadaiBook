@@ -1,0 +1,51 @@
+# KadaiBook — Deployment Guide
+
+## Environments
+- **Local dev:** Vite dev server connected to a **hosted Supabase dev project** in **`ap-south-1` (Mumbai)** (no Docker required).
+- **Production hosting:** Cloudflare Pages (static Vite build in `dist/`).
+- **Backend:** Supabase (Postgres migrations, Auth, RLS, Edge Functions).
+
+## 1. Supabase (Hosted, Dockerless CLI workflow)
+
+1. Create a hosted Supabase project in **`ap-south-1` (Mumbai)**.
+2. Copy your **Project URL** and **Publishable key (`sb_publishable_...`)** into a local `.env.local` file (never commit `.env` or `.env.local`):
+   ```env
+   VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+   VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+   ```
+3. Do **not** use legacy JWT `anon` or `service_role` keys in client code.
+4. Link the CLI and push SQL migrations from `supabase/migrations/` (Phase 1+):
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref YOUR_PROJECT_REF
+   npx supabase db push
+   ```
+5. Generate strict TypeScript database types (Phase 1+):
+   ```bash
+   npx supabase gen types typescript --linked > src/lib/database.types.ts
+   ```
+
+## 2. Deferred Edge Function secrets (Phases 3–4)
+
+Set these in Supabase Dashboard (or `npx supabase secrets set KEY=VALUE`). Never expose them in browser `.env`:
+
+- `BHASHINI_USER_ID`, `BHASHINI_API_KEY` (Phase 4)
+- `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.5-flash-lite` (Phase 4)
+- `GROQ_API_KEY`, `GROQ_MODEL` (Phase 4 — verify active model at `console.groq.com/docs/models`)
+- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (optional product photos deferred past Phase 1)
+- `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (Phase 4 rate limits)
+- `RESEND_API_KEY`, `MAIL_FROM` (Phase 3 — custom domain not yet available)
+
+## 3. Cloudflare Pages
+
+- **Framework preset:** React (Vite)
+- **Build command:** `npm run build`
+- **Build output directory:** `dist`
+- **SPA fallback:** `public/_redirects` contains `/* /index.html 200` so direct loads/refreshes of `/s/:shop-slug` and app routes return `index.html`.
+- **Environment variables:** Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in Cloudflare Pages settings.
+
+## 4. Honest operational limits
+- Free-tier Supabase projects pause after 7 idle days and have no automatic backups. Use free tier for build/demo; move real shops to a paid plan or scheduled verified backups.
+- First login on a new device requires internet.
+- UPI QR displays the exact amount for manual confirmation; it does not auto-verify payment arrival.
+- Voice recognition accuracy for Tamil grocery terms in noisy shops must be tested with real audio clips before promising it to shopkeepers.

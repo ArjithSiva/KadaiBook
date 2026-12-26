@@ -1,0 +1,98 @@
+{
+  "appName": "KadaiBook",
+  "shopPlaceholder": "Sri Lakshmi Stores",
+  "nav": {
+    "billing": "Billing",
+    "products": "Products",
+    "customers": "Customers",
+    "more": "More",
+    "dayClose": "Day Close",
+    "purchases": "Purchases",
+    "reports": "Reports",
+    "settings": "Settings",
+    "moreTitle": "More options",
+    "moreDescription": "Quick access to daily close, purchases, reports, and shop settings."
+  },
+  "status": {
+    "online": "Online",
+    "offline": "Offline",
+    "pendingSingular": "1 bill waiting to sync",
+    "pendingPlural": "{count} bills waiting to sync"
+  },
+  "actions": {
+    "close": "Close",
+    "switchLanguage": "தமிழ்",
+    "lightMode": "Light mode",
+    "darkMode": "Dark mode",
+    "systemMode": "System theme",
+    "print": "Print 58 mm",
+    "backToBilling": "Back to Billing"
+  },
+  "roles": {
+    "owner": "Owner",
+    "staff": "Staff",
+    "ownerOnlyTitle": "Owner only",
+    "ownerOnlyBody": "Reports and profit details are only visible to the shop owner."
+  },
+  "screens": {
+    "billing": {
+      "title": "Billing",
+      "phase": "Phase 1",
+      "body": "Fast counter billing with search, favourites, loose quantities, discount, cash / UPI / credit, and split payment will live here."
+    },
+    "products": {
+      "title": "Products",
+      "phase": "Phase 1",
+      "body": "Product catalog with English & Tamil names, unit, price, owner-only cost, stock, low-stock alert, and barcode will live here."
+    },
+    "customers": {
+      "title": "Customers",
+      "phase": "Phase 2",
+      "body": "Customer list, credit limits, and quick links to each customer credit ledger will live here."
+    },
+    "customerLedger": {
+      "title": "Customer ledger",
+      "phase": "Phase 2",
+      "body": "Append-only credit entries (Give credit / Collect money) and running balance will live here."
+    },
+    "dayClose": {
+      "title": "Day Close",
+      "phase": "Phase 2",
+      "body": "Daily summary of cash, UPI, credit given, and credit collected will live here."
+    },
+    "reports": {
+      "title": "Reports",
+      "phase": "Phase 3 · Owner only",
+      "body": "Sales, top items, slow items, profit (owner only), and CSV export will live here."
+    },
+    "settings": {
+      "title": "Settings",
+      "phase": "Phase 1",
+      "body": "Shop profile, UPI ID, language, theme, device code, and public shop page toggle will live here.",
+      "themeLabel": "Theme",
+      "languageLabel": "Language",
+      "rolePreviewLabel": "Shell role preview (dev stub)",
+      "rolePreviewNote": "Switch between Owner and Staff to verify owner-only navigation is hidden for staff."
+    },
+    "login": {
+      "title": "Sign in to KadaiBook",
+      "phase": "Phase 1",
+      "body": "Supabase authentication for shop owners and staff will live here."
+    },
+    "setup": {
+      "title": "Set up your shop",
+      "phase": "Phase 1",
+      "body": "Create your shop name, slug, UPI ID, language, and device code."
+    },
+    "billPrint": {
+      "title": "58 mm Receipt Preview",
+      "phase": "Phase 1",
+      "body": "Browser print view formatted for 58 mm thermal paper."
+    },
+    "publicShop": {
+      "title": "Public Shop Page",
+      "phase": "Phase 5",
+      "body": "Public catalog with shop hours, address, selected items, and Send order on WhatsApp. Never shows stock counts, cost, or customer data."
+    }
+  }
+}
