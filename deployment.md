@@ -36,15 +36,53 @@ Set these in Supabase Dashboard (or `npx supabase secrets set KEY=VALUE`). Never
 - `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (Phase 4 rate limits)
 - `RESEND_API_KEY`, `MAIL_FROM` (Phase 3 — custom domain not yet available)
 
-## 3. Cloudflare Pages
+## 3. GitHub + Cloudflare Pages Deployment
 
-- **Framework preset:** React (Vite)
-- **Build command:** `npm run build`
-- **Build output directory:** `dist`
-- **SPA fallback:** `public/_redirects` contains `/* /index.html 200` so direct loads/refreshes of `/s/:shop-slug` and app routes return `index.html`.
-- **Environment variables:** Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in Cloudflare Pages settings.
+1. Create an empty GitHub repository and push your local `main` branch:
+   ```powershell
+   git remote add origin https://github.com/<your-username>/kadaibook.git
+   git push -u origin main
+   ```
+2. In **Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git**, select the `kadaibook` repository:
+   - **Framework preset:** React (Vite)
+   - **Build command:** `npm run build`
+   - **Build output directory:** `dist`
+   - **SPA fallback:** `public/_redirects` contains `/* /index.html 200` so direct loads/refreshes of `/s/:shop-slug` and app routes return `index.html`.
+3. Add **Environment variables** (Production & Preview):
+   - `VITE_SUPABASE_URL` = `https://YOUR_PROJECT_REF.supabase.co`
+   - `VITE_SUPABASE_PUBLISHABLE_KEY` = `sb_publishable_...`
+4. Deploy! Every subsequent `git push origin main` triggers an automatic build and deploy.
 
-## 4. Honest operational limits
+## 4. Phase 4 & 5 Edge Function Deploy Commands (PowerShell)
+
+```powershell
+npx supabase functions deploy voice-asr
+npx supabase functions deploy bill-ocr
+npx supabase functions deploy sales-insights
+npx supabase functions deploy offer-draft
+npx supabase functions deploy cloudinary-sign
+npx supabase functions deploy owner-email
+```
+
+Set only the secrets you have ready (missing secrets return graceful `503 { configured: false }` notices in the UI):
+
+```powershell
+npx supabase secrets set `
+  GEMINI_API_KEY="..." `
+  GEMINI_MODEL="gemini-3.5-flash-lite" `
+  GROQ_API_KEY="..." `
+  BHASHINI_USER_ID="..." `
+  BHASHINI_API_KEY="..." `
+  UPSTASH_REDIS_REST_URL="..." `
+  UPSTASH_REDIS_REST_TOKEN="..." `
+  CLOUDINARY_CLOUD_NAME="..." `
+  CLOUDINARY_API_KEY="..." `
+  CLOUDINARY_API_SECRET="..." `
+  RESEND_API_KEY="..." `
+  MAIL_FROM="KadaiBook <reports@yourdomain.com>"
+```
+
+## 5. Honest operational limits
 - Free-tier Supabase projects pause after 7 idle days and have no automatic backups. Use free tier for build/demo; move real shops to a paid plan or scheduled verified backups.
 - First login on a new device requires internet.
 - UPI QR displays the exact amount for manual confirmation; it does not auto-verify payment arrival.

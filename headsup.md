@@ -7,7 +7,7 @@ Living engineering handbook: project info, design direction, decisions, change l
 - **Goal:** Fast offline-capable billing, stock, and customer credit (kadan) PWA for small shops in Tamil Nadu, with a public read-only shop page at `/s/:shop-slug`.
 - **Source of truth:** `KADAIBOOK_PROJECT.md`
 - **Agent rules:** `AGENTS.md`
-- **Current stage:** **Phase 4 Complete (Local)** — `compare_item_sales` SQL RPC, shared Edge Function guard (Upstash rate limiting), 4 AI Edge Functions (`voice-asr`, `bill-ocr`, `sales-insights`, `offer-draft`), lazy-loaded UI (`VoiceBillSheet`, `BillPhotoDraftSheet`, `SalesInsightsPanel`, `OfferDraftPage`), and `ai-parsers.test.ts` ready. Push `20261226000004_phase4_ai_compare.sql` and deploy Edge Functions before Phase 5.
+- **Current stage:** **Phase 5 Complete (All Phases Ready for Live Deploy)** — Public shop page (`/s/:shop-slug`), Cloudinary signed upload (`cloudinary-sign` + client-side resize), `en.json`/`ta.json` parity test, anonymous `get_public_shop` RLS test, unused `ShellPages.tsx` removed, and Cloudflare Pages deploy guide updated.
 - **Success targets:** 3-item bill in under 15 seconds, billing works offline, zero lost or double-counted bills after sync.
 
 ## Design direction (Locked)
@@ -30,6 +30,13 @@ Living engineering handbook: project info, design direction, decisions, change l
 | 2026-12-25 | Retire `src/preview/*` after extracting tokens | Clean slate for Shared Shell and Phase 1. |
 
 ## Change log
+- **2026-12-26 — Phase 5 (Public Shop Page, Cloudinary Photos, i18n Parity, Deploy Prep):**
+  - Built zero-login mobile-first `PublicShopPage` (`/s/:shop-slug`) backed exclusively by `get_public_shop(p_slug)` with Order Basket and **Send order on WhatsApp** (`buildWhatsAppPublicOrderUrl`).
+  - Added owner-only **Public Shop Page** toggle, copyable `/s/:shop-slug` URL, and preview link in `SettingsPage`, and wired the live link into `OfferDraftPage` fallback drafts when enabled.
+  - Added rate-limited `supabase/functions/cloudinary-sign/index.ts` (graceful `503 { configured: false }`) and client-side max-800 px JPEG resize/compress photo upload + thumbnails in `ProductsPage`.
+  - Removed unused `src/pages/ShellPages.tsx`.
+  - Added `tests/unit/i18n.test.ts` (exact EN/TA key parity + public WhatsApp order formatting) and extended `tests/rls/isolation.test.ts` with anonymous `get_public_shop` isolation checks.
+  - Updated `deployment.md` and `README.md` with GitHub + Cloudflare Pages and Edge Function deploy steps.
 - **2026-12-26 — Phase 4 (Version 2 AI — Edge Functions, Sales Chart, Offer Drafts):**
   - Added `supabase/migrations/20261226000004_phase4_ai_compare.sql` with owner-only `compare_item_sales` SQL RPC + explicit `GRANT EXECUTE`.
   - Created `supabase/functions/_shared/guard.ts` (JWT auth, shop membership/owner check, Upstash Redis rate limiting, graceful `503 { configured: false }`).

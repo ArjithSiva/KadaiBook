@@ -873,6 +873,16 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      compare_item_sales: {
+        Args: {
+          p_period_a_from: string
+          p_period_a_to: string
+          p_period_b_from: string
+          p_period_b_to: string
+          p_shop_id: string
+        }
+        Returns: Json
+      }
       create_shop_with_owner: {
         Args: {
           p_language?: string
@@ -901,16 +911,6 @@ export type Database = {
       }
       get_day_close_summary: {
         Args: { p_date: string; p_shop_id: string }
-        Returns: Json
-      }
-      compare_item_sales: {
-        Args: {
-          p_period_a_from: string
-          p_period_a_to: string
-          p_period_b_from: string
-          p_period_b_to: string
-          p_shop_id: string
-        }
         Returns: Json
       }
       get_public_shop: { Args: { p_slug: string }; Returns: Json }

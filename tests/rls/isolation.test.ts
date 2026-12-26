@@ -191,6 +191,46 @@ describe.skipIf(!hasLiveEnv)('Supabase RLS isolation & post_bill/void_bill RPCs'
         .eq('product_id', prod!.id)
         .single();
       expect(Number(stockAfterVoid!.stock_qty)).toBe(10);
+
+      // 5. Anonymous public shop page isolation (Phase 5)
+      const anon = createClient<Database>(url!, publishableKey!, {
+        auth: { autoRefreshToken: false, persistSession: false },
+      });
+      const shopASlug = shopARes.data!.slug;
+
+      // When public_page_on is false, anon gets null
+      const offRes = await anon.rpc('get_public_shop', { p_slug: shopASlug });
+      expect(offRes.error).toBeNull();
+      expect(offRes.data).toBeNull();
+
+      // Add a second public product, enable public_page_on
+      const { data: pubProd } = await clientA
+        .from('products')
+        .insert({
+          shop_id: shopAId,
+          name: 'Public Oil',
+          unit: 'l',
+          price_paise: 18500,
+          is_public: true,
+        })
+        .select('*')
+        .single();
+      await clientA
+        .from('shops')
+        .update({ public_page_on: true })
+        .eq('id', shopAId);
+
+      const onRes = await anon.rpc('get_public_shop', { p_slug: shopASlug });
+      expect(onRes.error).toBeNull();
+      const publicPayload = onRes.data as unknown as {
+        products: Array<Record<string, unknown>>;
+      };
+      expect(publicPayload.products.length).toBe(1);
+      expect(publicPayload.products[0]?.id).toBe(pubProd!.id);
+      // Must NEVER expose cost, stock, or customer fields
+      expect(publicPayload.products[0]).not.toHaveProperty('cost_paise');
+      expect(publicPayload.products[0]).not.toHaveProperty('stock_qty');
+      expect(publicPayload.products[0]).not.toHaveProperty('low_stock');
     } finally {
       await Promise.all([
         admin.auth.admin.deleteUser(uA.data.user!.id),

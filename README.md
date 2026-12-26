@@ -4,25 +4,21 @@ Billing, stock, and customer credit (kadan) PWA for small shops in Tamil Nadu, p
 
 `KADAIBOOK_PROJECT.md` is the source of truth. Engineering and UI guardrails live in `AGENTS.md`.
 
-## Current status: Phase 4 Complete (Local — Push Migration & Deploy Edge Functions Before Phase 5)
+## Current status: Phase 5 Complete (Ready for GitHub + Cloudflare Pages Deploy)
 
 - **Design direction:** **A. Counter-first** (`#0F5C46` green, `#FFFFFF` surface, `#14201B` ink, `#EEF5F1` mint surface, `#F2B705` turmeric Pay button, `#B8322A` red for dues only).
 - **Fonts:** `Inter` + `Noto Sans Tamil` (`display=swap`, strict `tabular-nums`).
 - **Phase 1 (Supabase + Core POS):** Core schema, append-only ledgers, strict RLS + owner-only `product_costs`, `post_bill` / `void_bill` / `create_shop_with_owner` / `adjust_stock` RPCs, Auth (`/login`, `/setup`), Products CRUD (`/products`), fast online Billing (`/billing`), UPI QR, 58 mm print view (`/bill/:id/print`), and WhatsApp share.
-- **Phase 2 (Offline PWA + Credit + Day Close):**
-  - Migration `supabase/migrations/20261226000002_phase2_credit_dayclose.sql` (`record_credit_payment` + `get_day_close_summary`).
-  - Installable PWA (`vite-plugin-pwa` `generateSW`, `#0F5C46` manifest, SVG icons, `PwaUpdateToast`).
-  - Dexie IndexedDB cache + idempotent outbox sync (`src/lib/db.ts`, `src/lib/sync.ts`), live `SyncStatusPill`, logout guardrail for unsynced items, and dynamic `import('qrcode')`.
-  - Real `CustomersPage` (`/customers`), `CustomerLedgerPage` (`/customers/:id` with Collect money + offline queue + WhatsApp due reminder), and `DayClosePage` (`/day-close`).
-- **Phase 3 (Purchases, Reports, Barcode Scan, CSV Export, Reminders):**
-  - Migration `supabase/migrations/20261226000003_phase3_purchases_reports.sql` (`suppliers`, `purchases`, `purchase_items`, `supplier_payments`, `supplier_due_summary`, `post_purchase`, `record_supplier_payment`, owner-only `get_shop_report`, explicit `GRANT`s).
-  - Owner-only **Purchases & Supplier Dues** (`/purchases`), **Reports** (`/reports`), lazy **Camera Barcode Scanner**, owner-only **UTF-8 BOM CSV Export** (`/settings`), one-tap **WhatsApp due reminders**, and `owner-email` Resend Edge Function.
-- **Phase 4 (Version 2 AI — Edge Functions Only + Mandatory Confirm Screens):**
-  - New migration `supabase/migrations/20261226000004_phase4_ai_compare.sql` (owner-only `compare_item_sales` SQL RPC).
-  - Shared Edge Function guard (`supabase/functions/_shared/guard.ts`) with JWT auth, membership/owner check, Upstash Redis rate limiting, and graceful `503 { configured: false }` responses.
-  - 4 AI Edge Functions: `voice-asr` (Bhashini), `bill-ocr` (Gemini `gemini-3.5-flash-lite` default), `sales-insights` (SQL + Groq), `offer-draft` (Groq).
-  - Lazy-loaded UI (`src/features/ai/`): `VoiceBillSheet` (`/billing`), `BillPhotoDraftSheet` (`/purchases`), `SalesInsightsPanel` with horizontal grouped bar chart (`/reports`), and owner-only `OfferDraftPage` (`/offers`) with mandatory Edit & Preview before WhatsApp share.
-  - Unit tests: `money.test.ts`, `sync.test.ts`, `reports.test.ts`, `csv.test.ts`, and `ai-parsers.test.ts`.
+- **Phase 2 (Offline PWA + Credit + Day Close):** Installable PWA (`vite-plugin-pwa`), Dexie IndexedDB cache + idempotent outbox sync, Customer Credit Ledger (`/customers`, `/customers/:id`), and Day Close (`/day-close`).
+- **Phase 3 (Purchases, Reports, Barcode Scan, CSV Export, Reminders):** Owner-only Purchases & Supplier Dues (`/purchases`), Reports (`/reports`), lazy Camera Barcode Scanner, UTF-8 BOM CSV export (`/settings`), WhatsApp due reminders, and `owner-email` Resend Edge Function.
+- **Phase 4 (Version 2 AI — Edge Functions Only + Mandatory Confirm Screens):** `compare_item_sales` SQL RPC, Upstash-guarded Edge Functions (`voice-asr`, `bill-ocr`, `sales-insights`, `offer-draft`), lazy-loaded `VoiceBillSheet`, `BillPhotoDraftSheet`, `SalesInsightsPanel` + horizontal grouped bar chart, and owner-only `OfferDraftPage` (`/offers`).
+- **Phase 5 (Public Shop Page, Cloudinary Photos, Tamil Polish & Deploy Prep):**
+  - Zero-login public catalog at `/s/:shop-slug` (`src/features/public-shop/PublicShopPage.tsx`) backed exclusively by `get_public_shop(p_slug)` with customer Order Basket & **Send order on WhatsApp**.
+  - Owner-only **Public Shop Page** toggle, copyable link, and preview in `/settings`; live `/s/:shop-slug` link included in `OfferDraftPage` when enabled.
+  - Optional `cloudinary-sign` Edge Function (`supabase/functions/cloudinary-sign/index.ts`) + client-side 800 px JPEG resize/compression upload on `ProductsPage`.
+  - Removed unused `src/pages/ShellPages.tsx`.
+  - Added `tests/unit/i18n.test.ts` (100% `en.json`/`ta.json` key parity + WhatsApp public-order formatting) and extended `tests/rls/isolation.test.ts` with anonymous `get_public_shop` isolation checks.
+  - See [deployment.md](deployment.md) for exact GitHub + Cloudflare Pages & Edge Function deploy commands.
 
 ## Scripts
 

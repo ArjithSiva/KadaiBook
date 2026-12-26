@@ -66,3 +66,47 @@ export function buildWhatsAppDueReminderUrl(params: {
   const phone = normalizeIndianPhone(params.customerPhone);
   return phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`;
 }
+
+export interface PublicOrderItem {
+  name: string;
+  qty: number;
+  unit: string;
+  pricePaise: number;
+}
+
+export function buildWhatsAppPublicOrderUrl(params: {
+  shopName: string;
+  shopPhone?: string | null | undefined;
+  items: readonly PublicOrderItem[];
+  customerNote?: string | undefined;
+  locale?: 'en' | 'ta' | undefined;
+}): string {
+  const isTa = params.locale === 'ta';
+  const lines: string[] = [
+    isTa ? `*${params.shopName} — ஆர்டர்*` : `*${params.shopName} — New Order*`,
+    '---',
+  ];
+
+  let totalPaise = 0;
+  for (const item of params.items) {
+    const linePaise = item.pricePaise * item.qty;
+    totalPaise += linePaise;
+    lines.push(
+      `• ${item.name} (${item.qty} ${item.unit}) — ${formatPaise(Math.round(linePaise))}`
+    );
+  }
+
+  lines.push('---');
+  lines.push(
+    isTa
+      ? `*மதிப்பிடப்பட்ட மொத்தம்: ${formatPaise(Math.round(totalPaise))}*`
+      : `*Estimated Total: ${formatPaise(Math.round(totalPaise))}*`
+  );
+  if (params.customerNote?.trim()) {
+    lines.push(`${isTa ? 'குறிப்பு' : 'Note'}: ${params.customerNote.trim()}`);
+  }
+
+  const text = encodeURIComponent(lines.join('\n'));
+  const phone = normalizeIndianPhone(params.shopPhone);
+  return phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`;
+}

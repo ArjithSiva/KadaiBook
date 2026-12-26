@@ -43,7 +43,9 @@ const OfferDraftPage = lazy(() =>
   import('@/features/ai/OfferDraftPage').then((m) => ({ default: m.OfferDraftPage }))
 );
 const PublicShopPage = lazy(() =>
-  import('@/pages/ShellPages').then((m) => ({ default: m.PublicShopPage }))
+  import('@/features/public-shop/PublicShopPage').then((m) => ({
+    default: m.PublicShopPage,
+  }))
 );
 
 function RouteFallback() {

@@ -77,6 +77,9 @@ export function OfferDraftPage() {
     if (promoNote.trim()) lines.push('', promoNote.trim());
     if (shop?.hours) lines.push('', `Hours: ${shop.hours}`);
     if (shop?.address) lines.push(shop.address);
+    if (shop?.public_page_on && shop?.slug) {
+      lines.push('', `Order: ${window.location.origin}/s/${shop.slug}`);
+    }
     return lines.join('\n');
   };
 

@@ -1,9 +1,10 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import {
   AlertTriangle,
   Edit3,
   Globe,
+  ImagePlus,
   PackagePlus,
   ScanBarcode,
   Search,
@@ -59,6 +60,9 @@ export function ProductsPage() {
   const [costRupees, setCostRupees] = useState('');
   const [lowStock, setLowStock] = useState('5');
   const [barcode, setBarcode] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [imageNotice, setImageNotice] = useState<string | null>(null);
   const [isFavorite, setIsFavorite] = useState(false);
   const [isPublic, setIsPublic] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -153,6 +157,8 @@ export function ProductsPage() {
     setCostRupees('');
     setLowStock('5');
     setBarcode('');
+    setImageUrl('');
+    setImageNotice(null);
     setIsFavorite(false);
     setIsPublic(false);
     setSheetOpen(true);
@@ -167,9 +173,81 @@ export function ProductsPage() {
     setCostRupees(p.costPaise !== undefined ? (p.costPaise / 100).toString() : '');
     setLowStock(String(p.low_stock));
     setBarcode(p.barcode ?? '');
+    setImageUrl(p.image_url ?? '');
+    setImageNotice(null);
     setIsFavorite(p.is_favorite);
     setIsPublic(p.is_public);
     setSheetOpen(true);
+  };
+
+  const handleImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !membership) return;
+    setUploadingImage(true);
+    setImageNotice(null);
+    try {
+      // Compress/resize client-side to max 800px JPEG for budget Android phones
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, 800 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const ctx = canvas.getContext('2d');
+      ctx?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, 'image/jpeg', 0.8)
+      );
+      if (!blob) throw new Error('Could not process image.');
+
+      const supabase = getSupabaseClient();
+      const { data: signData, error: signErr } = await supabase.functions.invoke(
+        'cloudinary-sign',
+        { body: { shop_id: membership.shopId } }
+      );
+      if (signErr) {
+        setImageNotice(
+          'Cloudinary photos are not configured yet (set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET).'
+        );
+        return;
+      }
+
+      const sign = signData as {
+        configured?: boolean;
+        message?: string;
+        cloud_name?: string;
+        api_key?: string;
+        timestamp?: number;
+        folder?: string;
+        signature?: string;
+      } | null;
+
+      if (!sign || sign.configured === false || !sign.cloud_name || !sign.signature) {
+        setImageNotice(sign?.message ?? 'Cloudinary photos are not configured yet.');
+        return;
+      }
+
+      const form = new FormData();
+      form.append('file', blob, 'product.jpg');
+      form.append('api_key', sign.api_key ?? '');
+      form.append('timestamp', String(sign.timestamp ?? ''));
+      form.append('folder', sign.folder ?? '');
+      form.append('signature', sign.signature);
+
+      const uploadRes = await fetch(
+        `https://api.cloudinary.com/v1_1/${sign.cloud_name}/image/upload`,
+        { method: 'POST', body: form }
+      );
+      if (!uploadRes.ok) throw new Error('Cloudinary upload failed');
+      const uploaded = (await uploadRes.json()) as { secure_url?: string };
+      if (uploaded.secure_url) {
+        setImageUrl(uploaded.secure_url);
+        setImageNotice('Photo uploaded and ready to save.');
+      }
+    } catch (err) {
+      setImageNotice(err instanceof Error ? err.message : 'Photo upload failed');
+    } finally {
+      setUploadingImage(false);
+    }
   };
 
   const handleSave = async (e: FormEvent) => {
@@ -194,6 +272,7 @@ export function ProductsPage() {
             price_paise: pricePaise,
             low_stock: lowStockNum,
             barcode: barcode.trim() || null,
+            image_url: imageUrl.trim() || null,
             is_favorite: isFavorite,
             is_public: isPublic,
           })
@@ -210,6 +289,7 @@ export function ProductsPage() {
             price_paise: pricePaise,
             low_stock: lowStockNum,
             barcode: barcode.trim() || null,
+            image_url: imageUrl.trim() || null,
             is_favorite: isFavorite,
             is_public: isPublic,
           })
@@ -332,6 +412,14 @@ export function ProductsPage() {
               key={p.id}
               className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-3"
             >
+              {p.image_url && (
+                <img
+                  src={p.image_url}
+                  alt={locale === 'ta' && p.name_ta ? p.name_ta : p.name}
+                  loading="lazy"
+                  className="h-12 w-12 shrink-0 rounded-md border border-border object-cover"
+                />
+              )}
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="font-bold">
@@ -507,6 +595,33 @@ export function ProductsPage() {
               </Button>
             </div>
           </label>
+
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-semibold">Product photo (optional)</span>
+            <div className="flex items-center gap-2">
+              {imageUrl && (
+                <img
+                  src={imageUrl}
+                  alt="Preview"
+                  className="h-12 w-12 shrink-0 rounded-md border border-border object-cover"
+                />
+              )}
+              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-border bg-secondary px-3 text-xs font-semibold text-foreground">
+                <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                <span>{uploadingImage ? 'Uploading...' : imageUrl ? 'Change photo' : 'Upload photo'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={(e) => void handleImageUpload(e)}
+                  disabled={uploadingImage}
+                />
+              </label>
+            </div>
+            {imageNotice && (
+              <p className="m-0 text-[11px] font-medium text-muted-foreground">{imageNotice}</p>
+            )}
+          </div>
 
           <div className="flex flex-wrap gap-4 py-1 text-sm font-semibold">
             <label className="flex min-h-10 items-center gap-2">

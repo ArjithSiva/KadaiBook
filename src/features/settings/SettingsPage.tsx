@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { AlertTriangle, Download, LogOut, Save, Shield, UserPlus } from 'lucide-react';
+import { AlertTriangle, Check, Copy, Download, ExternalLink, Globe, LogOut, Save, Shield, UserPlus } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useI18n } from '@/i18n/useI18n';
 import { useTheme, type ThemePreference } from '@/lib/theme';
@@ -28,6 +28,8 @@ export function SettingsPage() {
   const [phone, setPhone] = useState(shop?.phone ?? '');
   const [address, setAddress] = useState(shop?.address ?? '');
   const [hours, setHours] = useState(shop?.hours ?? '');
+  const [publicPageOn, setPublicPageOn] = useState(shop?.public_page_on ?? false);
+  const [copiedSlug, setCopiedSlug] = useState(false);
   const [device, setDevice] = useState(() => getDeviceCode());
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -181,6 +183,7 @@ export function SettingsPage() {
     setPhone(shop.phone ?? '');
     setAddress(shop.address ?? '');
     setHours(shop.hours ?? '');
+    setPublicPageOn(shop.public_page_on);
   }, [shop]);
 
   useEffect(() => {
@@ -212,6 +215,7 @@ export function SettingsPage() {
           phone: phone.trim() || null,
           address: address.trim() || null,
           hours: hours.trim() || null,
+          public_page_on: publicPageOn,
         })
         .eq('id', shop.id);
       if (updErr) throw updErr;
@@ -381,6 +385,55 @@ export function SettingsPage() {
                 placeholder="7:00 AM – 9:30 PM"
               />
             </label>
+
+            <div className="rounded-md border border-border bg-secondary/40 p-3">
+              <label className="flex min-h-10 cursor-pointer items-center justify-between gap-3 text-sm font-semibold">
+                <span className="inline-flex items-center gap-2">
+                  <Globe className="h-4 w-4 text-primary" aria-hidden="true" />
+                  <span>{locale === 'ta' ? 'பொது கடைப் பக்கம் (/s/slug)' : 'Public Shop Page'}</span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={publicPageOn}
+                  onChange={(e) => setPublicPageOn(e.target.checked)}
+                  className="h-5 w-5"
+                />
+              </label>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                <code className="rounded bg-background px-2 py-1 font-mono text-foreground">
+                  /s/{shop.slug}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url = `${window.location.origin}/s/${shop.slug}`;
+                    void navigator.clipboard?.writeText(url);
+                    setCopiedSlug(true);
+                    setTimeout(() => setCopiedSlug(false), 1800);
+                  }}
+                  className="inline-flex min-h-9 items-center gap-1 rounded-md border border-border bg-background px-2.5 font-semibold text-foreground"
+                >
+                  {copiedSlug ? (
+                    <Check className="h-3.5 w-3.5 text-kb-ok" aria-hidden="true" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>{copiedSlug ? 'Copied' : 'Copy link'}</span>
+                </button>
+                <a
+                  href={`/s/${shop.slug}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-9 items-center gap-1 rounded-md border border-border bg-background px-2.5 font-semibold text-primary no-underline"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Preview</span>
+                </a>
+              </div>
+              <p className="m-0 mt-1.5 text-[11px] text-muted-foreground">
+                Shows only shop details and products marked &ldquo;Show on public page&rdquo;. Never exposes stock counts, cost, or customer data.
+              </p>
+            </div>
 
             <Button type="submit" disabled={saving} className="self-start">
               <Save className="h-4 w-4" aria-hidden="true" />
