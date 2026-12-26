@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { motion } from 'motion/react';
 import { Link } from 'react-router';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import {
@@ -36,9 +37,13 @@ import {
 } from '@/lib/money';
 import { getDeviceCode, nextBillNumber } from '@/lib/device';
 import { offlineDb } from '@/lib/db';
-import { enqueueOutbox, isNetworkError } from '@/lib/sync';
+import { enqueueOutbox, isNetworkError, syncOutboxNow } from '@/lib/sync';
+import { haptics } from '@/lib/haptics';
+import { useWakeLock } from '@/lib/useWakeLock';
 import { buildWhatsAppBillUrl } from '@/lib/whatsapp';
 import type { Database, Json } from '@/lib/database.types';
+import { PullToRefresh } from '@/components/PullToRefresh';
+import { SlidingTotal } from '@/components/SlidingTotal';
 import { Badge } from '@/components/ui/badge';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
@@ -79,6 +84,12 @@ export function BillingPage() {
   const { membership, shop } = useAuth();
   const { locale } = useI18n();
   const [cartListRef] = useAutoAnimate<HTMLUListElement>();
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressFiredRef = useRef(false);
+
+  // Keep counter phone awake while billing (respects /settings toggle).
+  useWakeLock(true);
 
   const [tab, setTab] = useState<'new' | 'recent'>('new');
   const [products, setProducts] = useState<ProductRow[]>([]);
@@ -96,6 +107,7 @@ export function BillingPage() {
   const [splitCash, setSplitCash] = useState('');
   const [splitUpi, setSplitUpi] = useState('');
   const [splitCredit, setSplitCredit] = useState('');
+  const [cashTenderRupees, setCashTenderRupees] = useState('');
 
   const [qtyTarget, setQtyTarget] = useState<CartItem | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
@@ -203,6 +215,7 @@ export function BillingPage() {
   }, [products, search]);
 
   const addProduct = (product: ProductRow) => {
+    haptics.tap();
     setCompleted(null);
     setError(null);
     setCart((prev) => {
@@ -217,7 +230,20 @@ export function BillingPage() {
     setSearch('');
   };
 
+  const openQtyForProduct = (product: ProductRow) => {
+    haptics.longPress();
+    const existing = cart.find((x) => x.product.id === product.id);
+    if (existing) {
+      setQtyTarget(existing);
+      return;
+    }
+    const created: CartItem = { id: crypto.randomUUID(), product, qty: 1 };
+    setCart((prev) => [...prev, created]);
+    setQtyTarget(created);
+  };
+
   const updateCartQty = (productId: string, nextQty: number) => {
+    haptics.step();
     setCart((prev) => {
       if (nextQty <= 0) return prev.filter((x) => x.product.id !== productId);
       return prev.map((x) =>
@@ -259,6 +285,23 @@ export function BillingPage() {
     () => calcBillTotalPaise(subtotalPaise, discountPaise),
     [subtotalPaise, discountPaise]
   );
+
+  const cashTenderPaise = useMemo(() => {
+    if (payChoice !== 'cash' || !cashTenderRupees.trim()) return 0;
+    try {
+      return rupeesToPaise(cashTenderRupees);
+    } catch {
+      return 0;
+    }
+  }, [payChoice, cashTenderRupees]);
+
+  const cashQuickOptions = useMemo(() => {
+    if (totalPaise <= 0) return [];
+    const presets = [10000, 20000, 50000, 200000].filter((p) => p >= totalPaise);
+    return [totalPaise, ...presets.filter((p) => p !== totalPaise)].slice(0, 4);
+  }, [totalPaise]);
+
+  const changeDuePaise = cashTenderPaise > totalPaise ? cashTenderPaise - totalPaise : 0;
 
   const buildPaymentsList = (): PaymentSplit[] => {
     if (payChoice === 'cash') return [{ mode: 'cash', amountPaise: totalPaise }];
@@ -381,12 +424,14 @@ export function BillingPage() {
           })),
         });
         setCompleted({ bill: offlineBill, waUrl });
+        haptics.success();
         setCart([]);
         setDiscountMode('none');
         setDiscountVal('');
         setSplitCash('');
         setSplitUpi('');
         setSplitCredit('');
+        setCashTenderRupees('');
         setQrOpen(false);
       };
 
@@ -421,12 +466,14 @@ export function BillingPage() {
         });
 
         setCompleted({ bill: savedBill, waUrl });
+        haptics.success();
         setCart([]);
         setDiscountMode('none');
         setDiscountVal('');
         setSplitCash('');
         setSplitUpi('');
         setSplitCredit('');
+        setCashTenderRupees('');
         setQrOpen(false);
         await loadData();
       } catch (rpcCatchErr) {
@@ -437,6 +484,7 @@ export function BillingPage() {
         throw rpcCatchErr;
       }
     } catch (err) {
+      haptics.error();
       setError(err instanceof Error ? err.message : 'Failed to post bill');
     } finally {
       setSubmitting(false);
@@ -446,21 +494,50 @@ export function BillingPage() {
   const handlePayClick = () => {
     setError(null);
     if (lineItems.length === 0) {
+      haptics.error();
       setError('Add at least one item to the bill.');
       return;
     }
     const payments = buildPaymentsList();
     const check = validateSplitPayments(totalPaise, payments, customerId || null);
     if (!check.valid) {
+      haptics.error();
       setError(check.reason ?? 'Invalid payment split');
       return;
     }
+    haptics.tap();
     if (upiAmountPaise > 0) {
       setQrOpen(true);
       return;
     }
     void commitBill();
   };
+
+  // Desktop counter keyboard shortcuts: "/" focuses search, Ctrl+Enter / F12 triggers Pay.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT';
+
+      if (e.key === '/' && !isTyping && tab === 'new') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (
+        (e.key === 'F12' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) &&
+        tab === 'new' &&
+        lineItems.length > 0 &&
+        !submitting
+      ) {
+        e.preventDefault();
+        handlePayClick();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
 
   const handleAddCustomer = async (e: FormEvent) => {
     e.preventDefault();
@@ -508,38 +585,82 @@ export function BillingPage() {
     }
   };
 
+  const overlayOpen =
+    Boolean(qtyTarget) || qrOpen || custSheetOpen || Boolean(voidTarget) || scannerOpen || voiceOpen;
+
   return (
+    <PullToRefresh
+      disabled={overlayOpen}
+      onRefresh={async () => {
+        if (navigator.onLine) {
+          await syncOutboxNow();
+        }
+        await loadData();
+      }}
+    >
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
-      {/* Mode switcher */}
+      {/* Sliding pill mode switcher */}
       <div className="flex items-center justify-between gap-2">
-        <div className="inline-flex overflow-hidden rounded-md border border-border bg-card">
+        <div
+          role="tablist"
+          aria-label="Billing view"
+          className="inline-flex rounded-xl border border-border bg-card p-1"
+        >
           <button
             type="button"
-            onClick={() => setTab('new')}
-            aria-pressed={tab === 'new'}
-            className={`min-h-10 px-4 text-xs font-bold transition-colors duration-[110ms] ${
+            role="tab"
+            onClick={() => {
+              haptics.tap();
+              setTab('new');
+            }}
+            aria-selected={tab === 'new'}
+            className={`relative min-h-10 rounded-lg px-4 text-xs font-bold transition-colors duration-[120ms] ${
               tab === 'new'
-                ? 'bg-primary text-primary-foreground'
-                : 'text-foreground hover:bg-secondary'
+                ? 'text-primary-foreground'
+                : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            {locale === 'ta' ? 'புதிய பில்' : 'New bill'}
+            {tab === 'new' && (
+              <motion.span
+                layoutId="kb-billing-tab"
+                transition={{ duration: 0.14, ease: 'easeOut' }}
+                className="absolute inset-0 rounded-lg bg-primary"
+                aria-hidden="true"
+              />
+            )}
+            <span className="relative z-10">
+              {locale === 'ta' ? 'புதிய பில்' : 'New bill'}
+            </span>
           </button>
           <button
             type="button"
-            onClick={() => setTab('recent')}
-            aria-pressed={tab === 'recent'}
-            className={`inline-flex min-h-10 items-center gap-1.5 px-4 text-xs font-bold transition-colors duration-[110ms] ${
+            role="tab"
+            onClick={() => {
+              haptics.tap();
+              setTab('recent');
+            }}
+            aria-selected={tab === 'recent'}
+            className={`relative inline-flex min-h-10 items-center gap-1.5 rounded-lg px-4 text-xs font-bold transition-colors duration-[120ms] ${
               tab === 'recent'
-                ? 'bg-primary text-primary-foreground'
-                : 'text-foreground hover:bg-secondary'
+                ? 'text-primary-foreground'
+                : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            <ReceiptText className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{locale === 'ta' ? 'சமீபத்திய பில்கள்' : 'Recent bills'}</span>
+            {tab === 'recent' && (
+              <motion.span
+                layoutId="kb-billing-tab"
+                transition={{ duration: 0.14, ease: 'easeOut' }}
+                className="absolute inset-0 rounded-lg bg-primary"
+                aria-hidden="true"
+              />
+            )}
+            <ReceiptText className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
+            <span className="relative z-10">
+              {locale === 'ta' ? 'சமீபத்திய பில்கள்' : 'Recent bills'}
+            </span>
           </button>
         </div>
-        <span className="text-xs font-semibold text-muted-foreground tabular-nums">
+        <span className="font-mono text-xs font-semibold text-muted-foreground tabular-nums">
           Device {getDeviceCode()}
         </span>
       </div>
@@ -605,7 +726,7 @@ export function BillingPage() {
                 >
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-bold tabular-nums">#{b.number}</span>
+                      <span className="kb-selectable font-mono font-bold tabular-nums">#{b.number}</span>
                       <Badge variant={b.status === 'void' ? 'due' : 'ok'}>
                         {b.status === 'void' ? 'Void' : 'Posted'}
                       </Badge>
@@ -658,6 +779,10 @@ export function BillingPage() {
                   aria-hidden="true"
                 />
                 <Input
+                  ref={searchInputRef}
+                  autoComplete="off"
+                  spellCheck={false}
+                  enterKeyHint="search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={
@@ -665,7 +790,7 @@ export function BillingPage() {
                       ? 'பொருள் அல்லது பார்கோடு தேடு...'
                       : 'Search item (EN / தமிழ்) or barcode...'
                   }
-                  className="pl-9"
+                  className="border-primary/40 pl-9 focus-visible:border-primary"
                   aria-label="Search item"
                 />
               </div>
@@ -707,15 +832,40 @@ export function BillingPage() {
               )}
             </div>
 
-            {/* One-tap Favourites */}
+            {/* One-tap Favourites (long-press ~450ms opens QtySheet for loose weight) */}
             {favorites.length > 0 && (
               <div className="flex flex-wrap gap-1.5" role="group" aria-label="Favourites">
                 {favorites.map((p) => (
                   <button
                     key={p.id}
                     type="button"
-                    onClick={() => addProduct(p)}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-border bg-secondary px-3 text-xs font-bold text-foreground transition-transform duration-[100ms] active:scale-[0.97]"
+                    onClick={() => {
+                      if (longPressFiredRef.current) {
+                        longPressFiredRef.current = false;
+                        return;
+                      }
+                      addProduct(p);
+                    }}
+                    onPointerDown={() => {
+                      longPressFiredRef.current = false;
+                      longPressTimerRef.current = window.setTimeout(() => {
+                        longPressFiredRef.current = true;
+                        openQtyForProduct(p);
+                      }, 450);
+                    }}
+                    onPointerUp={() => {
+                      if (longPressTimerRef.current !== null) {
+                        window.clearTimeout(longPressTimerRef.current);
+                        longPressTimerRef.current = null;
+                      }
+                    }}
+                    onPointerLeave={() => {
+                      if (longPressTimerRef.current !== null) {
+                        window.clearTimeout(longPressTimerRef.current);
+                        longPressTimerRef.current = null;
+                      }
+                    }}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-secondary px-3 text-xs font-bold text-foreground transition-[transform,border-color] duration-[100ms] hover:border-primary/50 active:scale-[0.97]"
                   >
                     <Plus className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
                     <span>{locale === 'ta' && p.name_ta ? p.name_ta : p.name}</span>
@@ -865,12 +1015,12 @@ export function BillingPage() {
               )}
             </div>
 
-            {/* Payment mode */}
+            {/* Payment mode (2×2 Saffron & Obsidian tiles) */}
             <div className="flex flex-col gap-1.5">
               <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                 Payment mode
               </span>
-              <div className="grid grid-cols-4 gap-1.5">
+              <div className="grid grid-cols-2 gap-2">
                 {(
                   [
                     ['cash', 'Cash', Banknote],
@@ -884,22 +1034,74 @@ export function BillingPage() {
                     <button
                       key={id}
                       type="button"
-                      onClick={() => setPayChoice(id)}
+                      onClick={() => {
+                        haptics.tap();
+                        setPayChoice(id);
+                      }}
                       aria-pressed={active}
-                      className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-md border text-[11px] font-bold ${
+                      className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border text-xs font-bold transition-[transform,border-color,background-color] duration-[110ms] active:scale-[0.97] ${
                         active
                           ? id === 'credit'
                             ? 'border-kb-due bg-kb-due-surface text-kb-due'
                             : 'border-primary bg-kb-ok-surface text-kb-ok'
-                          : 'border-border bg-background text-foreground'
+                          : 'border-border bg-secondary/50 text-foreground hover:border-primary/40'
                       }`}
                     >
-                      <Icon className="h-4 w-4" aria-hidden="true" />
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span>{label}</span>
                     </button>
                   );
                 })}
               </div>
+
+              {payChoice === 'cash' && totalPaise > 0 && (
+                <div className="mt-1 rounded-xl border border-border bg-secondary/40 p-2.5">
+                  <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
+                    <span>{locale === 'ta' ? 'வாங்கிய பணம்' : 'Cash received'}</span>
+                    {changeDuePaise > 0 && (
+                      <span className="font-bold text-primary tabular-nums">
+                        {locale === 'ta' ? 'மீதி: ' : 'Return change: '}
+                        {formatPaise(changeDuePaise)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {cashQuickOptions.map((paise) => {
+                      const label = paise === totalPaise ? (locale === 'ta' ? 'சரியாக' : 'Exact') : `₹${Math.round(paise / 100)}`;
+                      const isSelected = cashTenderPaise === paise;
+                      return (
+                        <button
+                          key={paise}
+                          type="button"
+                          onClick={() => {
+                            haptics.tap();
+                            setCashTenderRupees(String(paise / 100));
+                          }}
+                          className={`min-h-9 rounded-lg border px-2.5 text-xs font-bold tabular-nums transition-colors duration-[100ms] ${
+                            isSelected
+                              ? 'border-primary bg-primary text-primary-foreground'
+                              : 'border-border bg-card text-foreground hover:border-primary/40'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                    <Input
+                      type="number"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      min="0"
+                      step="1"
+                      placeholder="₹"
+                      value={cashTenderRupees}
+                      onChange={(e) => setCashTenderRupees(e.target.value)}
+                      className="min-h-9 w-24 px-2 py-1 text-xs font-bold tabular-nums"
+                      aria-label="Cash received amount"
+                    />
+                  </div>
+                </div>
+              )}
 
               {payChoice === 'split' && (
                 <div className="mt-1 grid grid-cols-3 gap-1.5">
@@ -955,12 +1157,10 @@ export function BillingPage() {
                   <div className="text-[11px] font-semibold uppercase text-muted-foreground">
                     Total to pay
                   </div>
-                  <div
-                    key={totalPaise}
-                    className="kb-total-bump text-4xl font-extrabold leading-none tabular-nums"
-                  >
-                    {formatPaise(totalPaise)}
-                  </div>
+                  <SlidingTotal
+                    value={formatPaise(totalPaise)}
+                    className="text-4xl font-extrabold leading-none text-foreground"
+                  />
                 </div>
                 <Button
                   variant="pay"
@@ -1012,12 +1212,15 @@ export function BillingPage() {
         <form onSubmit={handleAddCustomer} className="flex flex-col gap-3">
           <Input
             required
+            autoComplete="off"
             placeholder="Customer name"
             value={newCustName}
             onChange={(e) => setNewCustName(e.target.value)}
           />
           <Input
             type="tel"
+            inputMode="tel"
+            autoComplete="off"
             placeholder="Phone number (optional)"
             value={newCustPhone}
             onChange={(e) => setNewCustPhone(e.target.value)}
@@ -1106,5 +1309,6 @@ export function BillingPage() {
         </Suspense>
       )}
     </div>
+    </PullToRefresh>
   );
 }

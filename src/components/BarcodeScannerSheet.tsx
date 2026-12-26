@@ -191,7 +191,7 @@ export function BarcodeScannerSheet({
             className="h-56 w-full object-cover"
           />
           {status === 'scanning' && (
-            <div className="pointer-events-none absolute inset-x-6 top-1/2 h-0.5 -translate-y-1/2 bg-[#F2B705]" />
+            <div className="pointer-events-none absolute inset-x-6 top-1/2 h-0.5 -translate-y-1/2 bg-primary" />
           )}
           {status === 'error' && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background/95 p-4 text-center">
@@ -217,12 +217,14 @@ export function BarcodeScannerSheet({
 
         <form onSubmit={handleManualSubmit} className="flex gap-2">
           <Input
+            autoComplete="off"
+            spellCheck={false}
             value={manualCode}
             onChange={(e) => setManualCode(e.target.value)}
             placeholder={
               locale === 'ta' ? 'பார்கோடை உள்ளிடவும்...' : 'Or type barcode manually...'
             }
-            className="flex-1 tabular-nums"
+            className="flex-1 font-mono tabular-nums"
             aria-label="Manual barcode"
           />
           <Button type="submit" disabled={!manualCode.trim()}>

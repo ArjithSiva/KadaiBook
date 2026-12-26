@@ -87,12 +87,13 @@ export function UpiQrSheet({
             {qrError}
           </div>
         ) : dataUrl ? (
-          <div className="rounded-lg border-2 border-border bg-white p-3">
+          <div className="rounded-xl border-2 border-border bg-white p-3">
             <img
               src={dataUrl}
               alt={`UPI QR code for ${formatPaise(amountPaise)}`}
               width={220}
               height={220}
+              draggable={false}
               className="block h-[220px] w-[220px]"
             />
           </div>
@@ -103,7 +104,7 @@ export function UpiQrSheet({
         )}
 
         {upiId && (
-          <p className="m-0 text-xs font-medium text-muted-foreground">
+          <p className="kb-selectable m-0 text-xs font-medium text-muted-foreground">
             {shopName} · <span className="font-mono">{upiId}</span>
           </p>
         )}

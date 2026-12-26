@@ -5,12 +5,14 @@ import {
   BarChart3,
   Calculator,
   CalendarCheck,
+  Download,
   Languages,
   LogOut,
   Menu,
   Moon,
   Package,
   Settings,
+  Share,
   Sparkles,
   Sun,
   Truck,
@@ -20,9 +22,11 @@ import { useI18n } from '@/i18n/useI18n';
 import { useTheme } from '@/lib/theme';
 import { useAuth } from '@/features/auth/AuthContext';
 import { LogoutDialog, useSignOutWithGuard } from '@/features/auth/useSignOutWithGuard';
+import { usePwaInstall } from '@/features/pwa/usePwaInstall';
 import { SyncStatusPill } from '@/components/SyncStatusPill';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 
 interface NavItem {
@@ -57,7 +61,9 @@ export function PosShell() {
   const location = useLocation();
   const role = membership?.role ?? 'staff';
   const [moreOpen, setMoreOpen] = useState(false);
+  const [iosGuideOpen, setIosGuideOpen] = useState(false);
   const logoutGuard = useSignOutWithGuard();
+  const pwa = usePwaInstall();
 
   const primaryItems: NavItem[] = [
     { to: '/billing', label: t.nav.billing, icon: Calculator },
@@ -148,7 +154,7 @@ export function PosShell() {
       {/* Main content area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top slim header */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-border bg-card/95 px-3 md:px-5">
+        <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-border bg-card/95 px-3 pt-[env(safe-area-inset-top)] md:px-5">
           <div className="flex min-w-0 items-center gap-2">
             <BrandLogoMark className="h-7 w-7 shrink-0 md:hidden" />
             <span className="truncate text-sm font-bold text-foreground md:text-base">
@@ -274,6 +280,24 @@ export function PosShell() {
             </NavLink>
           ))}
 
+          {!pwa.isInstalled && (pwa.canPromptInstall || pwa.isIosSafari) && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setMoreOpen(false);
+                if (pwa.canPromptInstall) {
+                  void pwa.promptInstall();
+                } else {
+                  setIosGuideOpen(true);
+                }
+              }}
+              className="mt-1 w-full justify-center gap-2 border-primary/35 text-primary"
+            >
+              <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{locale === 'ta' ? 'KadaiBook நிறுவவும்' : 'Install KadaiBook'}</span>
+            </Button>
+          )}
+
           <div className="mt-2 border-t border-border pt-3">
             <div className="mb-2 flex items-center justify-between px-1 text-xs">
               <span className="font-bold text-foreground">{t.roles[role]}</span>
@@ -299,6 +323,34 @@ export function PosShell() {
       </BottomSheet>
 
       <LogoutDialog guard={logoutGuard} />
+      <Dialog
+        open={iosGuideOpen}
+        onOpenChange={setIosGuideOpen}
+        title={locale === 'ta' ? 'முகப்புத் திரையில் சேர்' : 'Add to Home Screen'}
+        description={
+          locale === 'ta'
+            ? 'Safari-இல் KadaiBook-ஐ செயலியாக நிறுவ:'
+            : 'Install KadaiBook on iPhone or iPad Safari:'
+        }
+      >
+        <ol className="m-0 flex list-decimal flex-col gap-2 pl-5 text-sm text-foreground">
+          <li>
+            {locale === 'ta' ? 'கீழே உள்ள ' : 'Tap the '}
+            <Share className="inline h-4 w-4 text-primary" aria-hidden="true" />
+            {locale === 'ta' ? ' Share பொத்தானைத் தட்டவும்.' : ' Share button.'}
+          </li>
+          <li>
+            {locale === 'ta'
+              ? '"Add to Home Screen" என்பதைத் தேர்ந்தெடுக்கவும்.'
+              : 'Scroll and tap "Add to Home Screen".'}
+          </li>
+          <li>
+            {locale === 'ta'
+              ? '"Add" என்பதைத் தட்டினால் கடையில் உடனே திறக்கலாம்.'
+              : 'Tap "Add" to launch KadaiBook full-screen.'}
+          </li>
+        </ol>
+      </Dialog>
     </div>
   );
 }

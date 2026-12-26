@@ -145,6 +145,7 @@ export function SetupPage() {
             <span>Phone</span>
             <Input
               type="tel"
+              inputMode="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="98401 23456"
@@ -188,7 +189,7 @@ export function SetupPage() {
             </div>
           )}
 
-          <Button type="submit" disabled={submitting} className="mt-1 w-full">
+          <Button type="submit" variant="pay" disabled={submitting} className="mt-1 w-full">
             {submitting ? 'Creating shop...' : 'Create shop & start billing'}
           </Button>
         </form>

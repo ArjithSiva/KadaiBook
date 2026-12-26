@@ -21,14 +21,44 @@ export default defineConfig({
         'icons/icon-512-maskable.png',
       ],
       manifest: {
+        id: '/',
         name: 'KadaiBook',
         short_name: 'KadaiBook',
         description: 'Fast offline billing, stock, and customer credit for small shops.',
         theme_color: '#0C0C0B',
         background_color: '#0C0C0B',
         display: 'standalone',
-        start_url: '/billing',
+        display_override: ['standalone', 'minimal-ui'],
+        orientation: 'portrait',
+        start_url: '/',
         scope: '/',
+        categories: ['business', 'finance'],
+        shortcuts: [
+          {
+            name: 'New Bill',
+            short_name: 'Billing',
+            url: '/billing',
+            icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+          },
+          {
+            name: 'Products',
+            short_name: 'Products',
+            url: '/products',
+            icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+          },
+          {
+            name: 'Customers',
+            short_name: 'Credit',
+            url: '/customers',
+            icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+          },
+          {
+            name: 'Day Close',
+            short_name: 'Day Close',
+            url: '/day-close',
+            icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+          },
+        ],
         icons: [
           {
             src: '/icons/icon-192.png',

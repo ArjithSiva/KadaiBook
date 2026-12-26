@@ -59,6 +59,7 @@ export function QtySheet({
           <Input
             type="number"
             inputMode="decimal"
+            autoComplete="off"
             step="0.001"
             min="0.001"
             value={value}
