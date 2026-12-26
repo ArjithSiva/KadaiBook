@@ -232,7 +232,7 @@ export function SalesInsightsPanel() {
                         <div className="h-2 w-full overflow-hidden rounded-sm bg-secondary">
                           <div
                             className={`h-full transition-[width] duration-[120ms] ${
-                              isGain ? 'bg-kb-ok' : 'bg-kb-due'
+                              isGain ? 'bg-primary' : 'bg-kb-due'
                             }`}
                             style={{ width: `${widths.bPct}%` }}
                           />

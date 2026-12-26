@@ -1,14 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Check, Copy, Download, ExternalLink, Globe, LogOut, Save, Shield, UserPlus } from 'lucide-react';
+import { Check, Copy, Download, ExternalLink, Globe, LogOut, Save, Share, Shield, SunMedium, UserPlus } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { LogoutDialog, useSignOutWithGuard } from '@/features/auth/useSignOutWithGuard';
+import { usePwaInstall } from '@/features/pwa/usePwaInstall';
 import { useI18n } from '@/i18n/useI18n';
 import { useTheme, type ThemePreference } from '@/lib/theme';
+import { useWakeLockPreference } from '@/lib/useWakeLock';
 import { getDeviceCode, setDeviceCode } from '@/lib/device';
 import { getSupabaseClient } from '@/lib/supabase';
 import { buildCsv, downloadCsv, paiseToCsvRupees } from '@/lib/csv';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 
 interface MemberRow {
@@ -22,6 +25,9 @@ export function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const { shop, membership, isOwner, user, refreshShop } = useAuth();
   const logoutGuard = useSignOutWithGuard();
+  const pwa = usePwaInstall();
+  const wakeLock = useWakeLockPreference();
+  const [iosGuideOpen, setIosGuideOpen] = useState(false);
 
   const [name, setName] = useState(shop?.name ?? '');
   const [upiId, setUpiId] = useState(shop?.upi_id ?? '');
@@ -325,16 +331,62 @@ export function SettingsPage() {
           </p>
           <div className="flex gap-2">
             <Input
+              autoComplete="off"
+              spellCheck={false}
               value={device}
               onChange={(e) => setDevice(e.target.value.toUpperCase())}
               maxLength={8}
-              className="max-w-32 font-bold uppercase tabular-nums"
+              className="max-w-32 font-mono font-bold uppercase tabular-nums"
               aria-label="Device code"
             />
             <Button variant="secondary" onClick={handleSaveDevice}>
               Save code
             </Button>
           </div>
+        </div>
+
+        <div className="flex flex-col gap-3 border-t border-border pt-3">
+          {wakeLock.supported && (
+            <label className="flex min-h-10 cursor-pointer items-center justify-between gap-3 text-sm font-semibold">
+              <span className="inline-flex items-center gap-2">
+                <SunMedium className="h-4 w-4 text-primary" aria-hidden="true" />
+                <span>
+                  {locale === 'ta'
+                    ? 'பில் போடும்போது திரையை விழித்திருக்க வை'
+                    : 'Keep screen awake while billing'}
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                checked={wakeLock.enabled}
+                onChange={(e) => wakeLock.setEnabled(e.target.checked)}
+                className="h-5 w-5 accent-[var(--primary)]"
+              />
+            </label>
+          )}
+
+          {!pwa.isInstalled && (pwa.canPromptInstall || pwa.isIosSafari) && (
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-primary/35 bg-kb-ok-surface p-3">
+              <span className="text-xs font-semibold text-foreground">
+                {locale === 'ta'
+                  ? 'KadaiBook-ஐ செயலியாக நிறுவவும்'
+                  : 'Install KadaiBook on this device'}
+              </span>
+              <Button
+                size="sm"
+                onClick={() => {
+                  if (pwa.canPromptInstall) {
+                    void pwa.promptInstall();
+                  } else {
+                    setIosGuideOpen(true);
+                  }
+                }}
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{locale === 'ta' ? 'நிறுவு' : 'Install'}</span>
+              </Button>
+            </div>
+          )}
         </div>
       </section>
 
@@ -390,7 +442,7 @@ export function SettingsPage() {
                 />
               </label>
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                <code className="rounded bg-background px-2 py-1 font-mono text-foreground">
+                <code className="kb-selectable rounded bg-background px-2 py-1 font-mono text-foreground">
                   /s/{shop.slug}
                 </code>
                 <button
@@ -534,6 +586,34 @@ export function SettingsPage() {
 
       {/* Logout guardrail when unsynced offline bills exist */}
       <LogoutDialog guard={logoutGuard} />
+      <Dialog
+        open={iosGuideOpen}
+        onOpenChange={setIosGuideOpen}
+        title={locale === 'ta' ? 'முகப்புத் திரையில் சேர்' : 'Add to Home Screen'}
+        description={
+          locale === 'ta'
+            ? 'Safari-இல் KadaiBook-ஐ செயலியாக நிறுவ:'
+            : 'Install KadaiBook on iPhone or iPad Safari:'
+        }
+      >
+        <ol className="m-0 flex list-decimal flex-col gap-2 pl-5 text-sm text-foreground">
+          <li>
+            {locale === 'ta' ? 'கீழே உள்ள ' : 'Tap the '}
+            <Share className="inline h-4 w-4 text-primary" aria-hidden="true" />
+            {locale === 'ta' ? ' Share பொத்தானைத் தட்டவும்.' : ' Share button.'}
+          </li>
+          <li>
+            {locale === 'ta'
+              ? '"Add to Home Screen" என்பதைத் தேர்ந்தெடுக்கவும்.'
+              : 'Scroll and tap "Add to Home Screen".'}
+          </li>
+          <li>
+            {locale === 'ta'
+              ? '"Add" என்பதைத் தட்டினால் கடையில் உடனே திறக்கலாம்.'
+              : 'Tap "Add" to launch KadaiBook full-screen.'}
+          </li>
+        </ol>
+      </Dialog>
     </div>
   );
 }

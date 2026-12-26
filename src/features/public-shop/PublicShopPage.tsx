@@ -14,7 +14,9 @@ import {
 import { useI18n } from '@/i18n/useI18n';
 import { getSupabaseClient } from '@/lib/supabase';
 import { formatPaise } from '@/lib/money';
+import { haptics } from '@/lib/haptics';
 import { buildWhatsAppPublicOrderUrl } from '@/lib/whatsapp';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { Input } from '@/components/ui/input';
 
 interface PublicProduct {
@@ -45,42 +47,46 @@ export function PublicShopPage() {
   const [basket, setBasket] = useState<Record<string, number>>({});
   const [note, setNote] = useState('');
 
+  const loadShop = async () => {
+    if (!shopSlug) {
+      setLoading(false);
+      return;
+    }
+    try {
+      const supabase = getSupabaseClient();
+      const { data, error } = await supabase.rpc('get_public_shop', {
+        p_slug: shopSlug,
+      });
+      if (error || !data) {
+        setShop(null);
+      } else {
+        const parsed = data as unknown as PublicShopData;
+        setShop(parsed);
+        if (parsed.language === 'ta' || parsed.language === 'en') {
+          setLocale(parsed.language);
+        }
+      }
+    } catch {
+      setShop(null);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
     let active = true;
-    const load = async () => {
-      if (!shopSlug) {
-        setLoading(false);
-        return;
-      }
-      setLoading(true);
-      try {
-        const supabase = getSupabaseClient();
-        const { data, error } = await supabase.rpc('get_public_shop', {
-          p_slug: shopSlug,
-        });
-        if (!active) return;
-        if (error || !data) {
-          setShop(null);
-        } else {
-          const parsed = data as unknown as PublicShopData;
-          setShop(parsed);
-          if (parsed.language === 'ta' || parsed.language === 'en') {
-            setLocale(parsed.language);
-          }
-        }
-      } catch {
-        if (active) setShop(null);
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-    void load();
+    setLoading(true);
+    void (async () => {
+      if (active) await loadShop();
+    })();
     return () => {
       active = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shopSlug, setLocale]);
 
   const updateQty = (productId: string, delta: number) => {
+    haptics.step();
     setBasket((prev) => {
       const next = Math.max(0, (prev[productId] ?? 0) + delta);
       if (next === 0) {
@@ -145,32 +151,32 @@ export function PublicShopPage() {
   });
 
   return (
-    <div className="min-h-dvh bg-background text-foreground pb-28">
-      {/* Header */}
-      <header className="bg-[#0F5C46] px-4 py-4 text-white">
+    <PullToRefresh onRefresh={loadShop} className="min-h-dvh bg-background text-foreground pb-28">
+      {/* Header (Obsidian & Saffron) */}
+      <header className="border-b border-border bg-card px-4 py-4 pt-[calc(1rem+env(safe-area-inset-top))] text-foreground">
         <div className="mx-auto flex max-w-2xl items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <Store className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <Store className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
               <h1 className="m-0 truncate text-xl font-extrabold">{shop.name}</h1>
             </div>
-            <div className="mt-2 flex flex-col gap-1 text-xs text-white/90">
+            <div className="mt-2 flex flex-col gap-1 text-xs text-muted-foreground">
               {shop.hours && (
                 <span className="inline-flex items-center gap-1.5">
-                  <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <Clock className="h-3.5 w-3.5 shrink-0 text-primary/80" aria-hidden="true" />
                   <span>{shop.hours}</span>
                 </span>
               )}
               {shop.address && (
                 <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-primary/80" aria-hidden="true" />
                   <span>{shop.address}</span>
                 </span>
               )}
               {shop.phone && (
                 <a
                   href={`tel:${shop.phone}`}
-                  className="inline-flex items-center gap-1.5 text-white no-underline hover:underline tabular-nums"
+                  className="kb-selectable inline-flex items-center gap-1.5 text-primary no-underline hover:underline tabular-nums"
                 >
                   <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{shop.phone}</span>
@@ -181,7 +187,7 @@ export function PublicShopPage() {
           <button
             type="button"
             onClick={toggleLocale}
-            className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-md border border-white/25 bg-white/10 px-2.5 text-xs font-bold text-white"
+            className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg border border-border bg-secondary px-2.5 text-xs font-bold text-foreground transition-colors duration-[110ms] hover:border-primary/50 hover:text-primary"
             aria-label="Toggle language"
           >
             <Languages className="h-3.5 w-3.5" aria-hidden="true" />
@@ -213,6 +219,7 @@ export function PublicShopPage() {
                         src={p.image_url}
                         alt={locale === 'ta' && p.name_ta ? p.name_ta : p.name}
                         loading="lazy"
+                        draggable={false}
                         className="h-14 w-14 shrink-0 rounded-md border border-border object-cover"
                       />
                     ) : (
@@ -300,7 +307,7 @@ export function PublicShopPage() {
               href={waUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-12 items-center gap-2 rounded-md bg-[#F2B705] px-4 text-sm font-extrabold text-[#14201B] no-underline hover:bg-[#dca704]"
+              className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-kb-pay px-4 text-sm font-extrabold text-kb-pay-foreground no-underline transition-transform duration-[110ms] hover:brightness-105 active:scale-[0.97]"
             >
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
               <span>
@@ -310,6 +317,6 @@ export function PublicShopPage() {
           </div>
         </div>
       )}
-    </div>
+    </PullToRefresh>
   );
 }
