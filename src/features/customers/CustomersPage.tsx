@@ -5,7 +5,7 @@ import { PullToRefresh } from '@/components/PullToRefresh';
 import { AlertTriangle, ChevronRight, MessageCircle, Phone, Search, UserPlus } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useI18n } from '@/i18n/useI18n';
-import { offlineDb, type CachedCustomer } from '@/lib/db';
+import { getShopDb, migrateLegacyDbForShop, type CachedCustomer } from '@/lib/db';
 import { getSupabaseClient } from '@/lib/supabase';
 import { formatPaise, rupeesToPaise } from '@/lib/money';
 import { buildWhatsAppDueReminderUrl } from '@/lib/whatsapp';
@@ -59,17 +59,19 @@ export function CustomersPage() {
           due_paise: dueMap.get(c.id) ?? 0,
         }));
         setCustomers(merged);
-        await offlineDb.customers.bulkPut(merged);
+        await getShopDb(membership.shopId).customers.bulkPut(merged);
       } else {
-        const cached = await offlineDb.customers
+        await migrateLegacyDbForShop(membership.shopId);
+        const cached = await getShopDb(membership.shopId).customers
           .where('shop_id')
           .equals(membership.shopId)
           .toArray();
         setCustomers(cached.sort((a, b) => a.name.localeCompare(b.name)));
       }
     } catch (err) {
-      // Fallback to Dexie cache on network failure
-      const cached = await offlineDb.customers
+      // Fallback to isolated per-shop Dexie cache on network failure
+      await migrateLegacyDbForShop(membership.shopId);
+      const cached = await getShopDb(membership.shopId).customers
         .where('shop_id')
         .equals(membership.shopId)
         .toArray();

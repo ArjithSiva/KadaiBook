@@ -11,7 +11,7 @@ import {
   QrCode,
 } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
-import { offlineDb, type CachedCustomer } from '@/lib/db';
+import { getShopDb, migrateLegacyDbForShop, type CachedCustomer } from '@/lib/db';
 import { enqueueOutbox, isNetworkError } from '@/lib/sync';
 import { getSupabaseClient } from '@/lib/supabase';
 import { formatPaise, rupeesToPaise } from '@/lib/money';
@@ -68,14 +68,16 @@ export function CustomerLedgerPage() {
           due_paise: Number(dueRes.data?.due_paise ?? 0),
         };
         setCustomer(merged);
-        await offlineDb.customers.put(merged);
+        await getShopDb(membership.shopId).customers.put(merged);
         setEntries(entryRes.data ?? []);
       } else {
-        const cached = await offlineDb.customers.get(id);
+        await migrateLegacyDbForShop(membership.shopId);
+        const cached = await getShopDb(membership.shopId).customers.get(id);
         setCustomer(cached ?? null);
       }
     } catch (err) {
-      const cached = await offlineDb.customers.get(id);
+      await migrateLegacyDbForShop(membership.shopId);
+      const cached = await getShopDb(membership.shopId).customers.get(id);
       if (cached) {
         setCustomer(cached);
       } else {
@@ -123,7 +125,7 @@ export function CustomerLedgerPage() {
       if (!navigator.onLine) {
         await enqueueOutbox(paymentId, membership.shopId, 'record_credit_payment', payload);
         const nextDue = customer.due_paise - amountPaise;
-        await offlineDb.customers.put({ ...customer, due_paise: nextDue });
+        await getShopDb(membership.shopId).customers.put({ ...customer, due_paise: nextDue });
         setCustomer({ ...customer, due_paise: nextDue });
         setNotice(`Offline: ${formatPaise(amountPaise)} queued to sync.`);
       } else {
@@ -140,7 +142,7 @@ export function CustomerLedgerPage() {
           if (isNetworkError(err)) {
             await enqueueOutbox(paymentId, membership.shopId, 'record_credit_payment', payload);
             const nextDue = customer.due_paise - amountPaise;
-            await offlineDb.customers.put({ ...customer, due_paise: nextDue });
+            await getShopDb(membership.shopId).customers.put({ ...customer, due_paise: nextDue });
             setCustomer({ ...customer, due_paise: nextDue });
             setNotice(`Offline: ${formatPaise(amountPaise)} queued to sync.`);
           } else {

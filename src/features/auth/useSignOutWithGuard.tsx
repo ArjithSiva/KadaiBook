@@ -14,11 +14,12 @@ export interface SignOutGuardState {
 }
 
 export function useSignOutWithGuard(): SignOutGuardState {
-  const { signOut } = useAuth();
+  const { signOut, membership } = useAuth();
+  const shopId = membership?.shopId;
   const [pendingCount, setPendingCount] = useState(0);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
-  useEffect(() => subscribeOutboxCount(setPendingCount), []);
+  useEffect(() => subscribeOutboxCount(setPendingCount, shopId), [shopId]);
 
   const requestSignOut = useCallback(() => {
     if (pendingCount > 0) {

@@ -1,4 +1,4 @@
-import { offlineDb, type OutboxEntry, type OutboxKind } from './db';
+import { getShopDb, migrateLegacyDbForShop, type OutboxEntry, type OutboxKind } from './db';
 import { getSupabaseClient } from './supabase';
 import type { Json } from './database.types';
 
@@ -63,29 +63,45 @@ export function isNetworkError(err: unknown): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Live Dexie-backed outbox helpers
+// Per-shop isolated Dexie-backed outbox helpers
 // ---------------------------------------------------------------------------
-const listeners = new Set<(count: number) => void>();
+interface ListenerEntry {
+  shopId: string | undefined;
+  fn: (count: number) => void;
+}
 
-export function subscribeOutboxCount(listener: (count: number) => void): () => void {
-  listeners.add(listener);
-  void notifyOutboxCount();
+const listeners = new Set<ListenerEntry>();
+
+export function subscribeOutboxCount(
+  listener: (count: number) => void,
+  shopId?: string
+): () => void {
+  const entry: ListenerEntry = { shopId, fn: listener };
+  listeners.add(entry);
+  if (shopId) {
+    void migrateLegacyDbForShop(shopId).then(() => getOutboxCount(shopId).then(listener));
+  } else {
+    listener(0);
+  }
   return () => {
-    listeners.delete(listener);
+    listeners.delete(entry);
   };
 }
 
 export async function getOutboxCount(shopId?: string): Promise<number> {
-  if (shopId) {
-    return offlineDb.outbox.where('shop_id').equals(shopId).count();
-  }
-  return offlineDb.outbox.count();
+  if (!shopId) return 0;
+  await migrateLegacyDbForShop(shopId);
+  const db = getShopDb(shopId);
+  return db.outbox.where('shop_id').equals(shopId).count();
 }
 
 export async function notifyOutboxCount(shopId?: string): Promise<void> {
+  if (!shopId) return;
   const count = await getOutboxCount(shopId);
-  for (const fn of listeners) {
-    fn(count);
+  for (const entry of listeners) {
+    if (entry.shopId === shopId) {
+      entry.fn(count);
+    }
   }
 }
 
@@ -95,7 +111,8 @@ export async function enqueueOutbox(
   kind: OutboxKind,
   payload: Record<string, unknown>
 ): Promise<void> {
-  await offlineDb.outbox.put({
+  const db = getShopDb(shopId);
+  await db.outbox.put({
     id,
     shop_id: shopId,
     kind,
@@ -104,38 +121,40 @@ export async function enqueueOutbox(
     attempts: 0,
     status: 'pending',
   });
-  await notifyOutboxCount();
+  await notifyOutboxCount(shopId);
 }
 
-const dexieStore: OutboxStore = {
-  async listPending(shopId?: string) {
-    const all = shopId
-      ? await offlineDb.outbox.where('shop_id').equals(shopId).toArray()
-      : await offlineDb.outbox.toArray();
-    return all.sort((a, b) => a.created_at.localeCompare(b.created_at));
-  },
-  async markSyncing(id: string) {
-    const existing = await offlineDb.outbox.get(id);
-    if (!existing) return;
-    await offlineDb.outbox.put({
-      ...existing,
-      status: 'syncing',
-      attempts: existing.attempts + 1,
-    });
-  },
-  async remove(id: string) {
-    await offlineDb.outbox.delete(id);
-  },
-  async markFailed(id: string, message: string) {
-    const existing = await offlineDb.outbox.get(id);
-    if (!existing) return;
-    await offlineDb.outbox.put({
-      ...existing,
-      status: 'failed',
-      last_error: message,
-    });
-  },
-};
+function createShopDexieStore(shopId: string): OutboxStore {
+  const db = getShopDb(shopId);
+  return {
+    async listPending(filterShopId?: string) {
+      const targetShop = filterShopId ?? shopId;
+      const all = await db.outbox.where('shop_id').equals(targetShop).toArray();
+      return all.sort((a, b) => a.created_at.localeCompare(b.created_at));
+    },
+    async markSyncing(id: string) {
+      const existing = await db.outbox.get(id);
+      if (!existing) return;
+      await db.outbox.put({
+        ...existing,
+        status: 'syncing',
+        attempts: existing.attempts + 1,
+      });
+    },
+    async remove(id: string) {
+      await db.outbox.delete(id);
+    },
+    async markFailed(id: string, message: string) {
+      const existing = await db.outbox.get(id);
+      if (!existing) return;
+      await db.outbox.put({
+        ...existing,
+        status: 'failed',
+        last_error: message,
+      });
+    },
+  };
+}
 
 const supabaseExecutor: SyncRpcExecutor = {
   async postBill(payload) {
@@ -155,7 +174,6 @@ const supabaseExecutor: SyncRpcExecutor = {
       p_mode: String(payload.p_mode),
       ...(payload.p_note ? { p_note: String(payload.p_note) } : {}),
     };
-    // Cast rpc name while awaiting CLI types regeneration after Phase 2 migration push.
     const { error } = await (supabase.rpc as unknown as (
       fn: string,
       params: Record<string, unknown>
@@ -167,14 +185,16 @@ const supabaseExecutor: SyncRpcExecutor = {
 let syncingInFlight = false;
 
 export async function syncOutboxNow(shopId?: string): Promise<SyncResult> {
-  if (syncingInFlight) return { attempted: 0, synced: 0, failed: 0 };
+  if (!shopId || syncingInFlight) return { attempted: 0, synced: 0, failed: 0 };
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     return { attempted: 0, synced: 0, failed: 0 };
   }
   syncingInFlight = true;
   try {
-    const res = await processOutboxQueue(dexieStore, supabaseExecutor, shopId);
-    await notifyOutboxCount();
+    await migrateLegacyDbForShop(shopId);
+    const store = createShopDexieStore(shopId);
+    const res = await processOutboxQueue(store, supabaseExecutor, shopId);
+    await notifyOutboxCount(shopId);
     return res;
   } finally {
     syncingInFlight = false;

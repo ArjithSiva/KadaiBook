@@ -9,6 +9,7 @@ import type { Json } from '@/lib/database.types';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 
 interface DraftProductOption {
   id: string;
@@ -235,18 +236,15 @@ export function BillPhotoDraftSheet({
         {rows.length > 0 && (
           <>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <select
+              <Select
                 value={supplierId}
-                onChange={(e) => setSupplierId(e.target.value)}
-                className="min-h-11 rounded-md border border-input bg-background px-3 text-sm"
-                aria-label="Supplier"
-              >
-                {suppliers.map((s) => (
-                  <option key={s.supplier_id} value={s.supplier_id ?? ''}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
+                onValueChange={setSupplierId}
+                ariaLabel="Supplier"
+                options={suppliers.map((s) => ({
+                  value: s.supplier_id ?? '',
+                  label: s.name ?? '',
+                }))}
+              />
               <Input
                 value={invoiceNo}
                 onChange={(e) => setInvoiceNo(e.target.value)}
@@ -260,21 +258,19 @@ export function BillPhotoDraftSheet({
                   key={r.rowId}
                   className="grid grid-cols-[1fr_68px_88px_38px] items-center gap-1.5 rounded-md border border-border bg-secondary/30 p-2"
                 >
-                  <select
+                  <Select
+                    size="sm"
                     value={r.productId}
-                    onChange={(e) =>
+                    onValueChange={(nextId) =>
                       setRows((prev) =>
-                        prev.map((x) => (x.rowId === r.rowId ? { ...x, productId: e.target.value } : x))
+                        prev.map((x) => (x.rowId === r.rowId ? { ...x, productId: nextId } : x))
                       )
                     }
-                    className="min-h-10 rounded-md border border-input bg-background px-2 text-xs"
-                  >
-                    {products.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {locale === 'ta' && p.name_ta ? p.name_ta : p.name}
-                      </option>
-                    ))}
-                  </select>
+                    options={products.map((p) => ({
+                      value: p.id,
+                      label: locale === 'ta' && p.name_ta ? p.name_ta : p.name,
+                    }))}
+                  />
                   <Input
                     type="number"
                     step="0.001"

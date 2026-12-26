@@ -4,7 +4,6 @@ import { Navigate, useLocation } from 'react-router';
 import {
   AlertCircle,
   BookOpen,
-  CheckCircle2,
   Download,
   Eye,
   EyeOff,
@@ -105,10 +104,26 @@ export function LoginPage() {
   };
 
   const features = [
-    { icon: WifiOff, label: t.screens.login.featureOffline },
-    { icon: Languages, label: t.screens.login.featureBilingual },
-    { icon: Printer, label: t.screens.login.featureUpiPrint },
-    { icon: BookOpen, label: t.screens.login.featureCreditPublic },
+    {
+      icon: WifiOff,
+      label: t.screens.login.featureOffline,
+      accent: 'bg-[#3C2217] text-[#E49972] border-[#663A26]',
+    },
+    {
+      icon: Languages,
+      label: t.screens.login.featureBilingual,
+      accent: 'bg-[#3D1D2C] text-[#E27D8C] border-[#683049]',
+    },
+    {
+      icon: Printer,
+      label: t.screens.login.featureUpiPrint,
+      accent: 'bg-[#392914] text-[#F0BE67] border-[#5E431E]',
+    },
+    {
+      icon: BookOpen,
+      label: t.screens.login.featureCreditPublic,
+      accent: 'bg-[#362218] text-[#D9A07B] border-[#5C3A28]',
+    },
   ];
 
   const showInstallBanner =
@@ -143,74 +158,49 @@ export function LoginPage() {
           </span>
         </div>
 
-        {/* Headline, features & crisp Plum & Copper receipt mockup */}
+        {/* Purposeful brand hierarchy & 2x2 warm feature grid (zero fake shop names or receipts) */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2, ease: 'easeOut' }}
-          className="relative z-10 my-8 flex flex-col gap-6"
+          className="relative z-10 my-10 flex max-w-lg flex-col gap-8"
         >
-          <div className="max-w-lg">
-            <h1 className="m-0 text-3xl font-extrabold leading-tight tracking-tight text-[#EFE5E9] xl:text-4xl">
+          <div>
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#5A2940] bg-[#3A172A]/85 px-3 py-1 text-[11px] font-bold tracking-wide text-[#E49972] uppercase">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#E49972]" aria-hidden="true" />
+              <span>{t.appName}</span>
+            </div>
+            <h1 className="m-0 text-4xl font-extrabold leading-[1.12] tracking-tight text-[#F8F1F4] xl:text-[2.75rem]">
               {t.screens.login.heroTagline}
             </h1>
-            <p className="m-0 mt-3 text-base leading-relaxed text-[#BFA8B2]">
+            <p className="m-0 mt-4 max-w-md text-base leading-relaxed text-[#C9B3BE]">
               {t.screens.login.heroSubtitle}
             </p>
           </div>
 
-          <ul className="m-0 grid max-w-lg list-none grid-cols-2 gap-2.5 p-0">
-            {features.map(({ icon: Icon, label }) => (
+          {/* Subtle geometric accent divider */}
+          <div className="flex items-center gap-2" aria-hidden="true">
+            <span className="h-1 w-14 rounded-full bg-[#C85532]" />
+            <span className="h-1 w-5 rounded-full bg-[#B84758]" />
+            <span className="h-1 w-2 rounded-full bg-[#F0BE67]" />
+          </div>
+
+          <ul className="m-0 grid list-none grid-cols-2 gap-3.5 p-0">
+            {features.map(({ icon: Icon, label, accent }) => (
               <li
                 key={label}
-                className="flex items-center gap-2 rounded-lg border border-[#421D31] bg-[#3A172A] px-3 py-2.5 text-xs font-semibold text-[#EFE5E9]"
+                className="flex flex-col gap-3 rounded-xl border border-[#4D2439] bg-[#361626]/90 p-4 text-[#F8F1F4] shadow-[0_6px_18px_rgba(10,3,7,0.3)]"
               >
-                <Icon className="h-4 w-4 shrink-0 text-[#E27D8C]" aria-hidden="true" />
-                <span className="truncate">{label}</span>
+                <span
+                  className={`inline-flex h-10 w-10 items-center justify-center rounded-lg border ${accent}`}
+                  aria-hidden="true"
+                >
+                  <Icon className="h-5 w-5" />
+                </span>
+                <span className="text-sm font-bold leading-snug">{label}</span>
               </li>
             ))}
           </ul>
-
-          {/* Crisp light receipt card on aubergine showcase */}
-          <div className="max-w-sm rounded-xl border border-[#421D31] bg-[#FFFFFF] p-4 text-[#26121D]">
-            <div className="flex items-start justify-between gap-2 border-b border-dashed border-[#E2D7D3] pb-2.5">
-              <div>
-                <div className="text-sm font-extrabold">Sri Lakshmi Stores</div>
-                <div className="font-mono text-[11px] font-medium text-[#66555E] tabular-nums">
-                  {t.screens.login.receiptSampleMeta}
-                </div>
-              </div>
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#C4683E]/35 bg-[#F7ECE5] px-2 py-0.5 text-[10px] font-bold text-[#9B4A26]">
-                <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                UPI
-              </span>
-            </div>
-
-            <div className="my-2.5 flex flex-col gap-1.5 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <span>Ponni Rice (2 kg)</span>
-                <span className="font-semibold text-[#66555E] tabular-nums">₹124.00</span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span>Toor Dal (1 kg)</span>
-                <span className="font-semibold text-[#66555E] tabular-nums">₹145.00</span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span>Groundnut Oil (1 L)</span>
-                <span className="font-semibold text-[#66555E] tabular-nums">₹190.00</span>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between border-t border-dashed border-[#E2D7D3] pt-2.5">
-              <span className="text-[11px] font-bold uppercase text-[#66555E]">Total</span>
-              <span className="text-lg font-extrabold text-[#6E233F] tabular-nums">₹459.00</span>
-            </div>
-
-            <div className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#B85234] py-1.5 text-[11px] font-extrabold text-[#FFFFFF]">
-              <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t.screens.login.receiptOfflineBadge}</span>
-            </div>
-          </div>
         </motion.div>
 
         <div className="relative z-10 text-xs text-[#BFA8B2]">

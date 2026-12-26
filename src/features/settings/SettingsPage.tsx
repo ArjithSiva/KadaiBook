@@ -54,7 +54,7 @@ export function SettingsPage() {
   const [hours, setHours] = useState(shop?.hours ?? '');
   const [publicPageOn, setPublicPageOn] = useState(shop?.public_page_on ?? false);
   const [copiedSlug, setCopiedSlug] = useState(false);
-  const [device, setDevice] = useState(() => getDeviceCode());
+  const [device, setDevice] = useState(() => getDeviceCode(membership?.shopId));
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -243,7 +243,7 @@ export function SettingsPage() {
   };
 
   const handleSaveDevice = () => {
-    const cleaned = setDeviceCode(device);
+    const cleaned = setDeviceCode(device, membership?.shopId);
     setDevice(cleaned);
     setMessage(`Device code saved as "${cleaned}". Offline bills will use ${cleaned}-0001.`);
   };

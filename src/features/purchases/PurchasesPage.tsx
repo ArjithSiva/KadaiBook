@@ -24,6 +24,7 @@ import { Badge } from '@/components/ui/badge';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 
 type SupplierDueRow = Database['public']['Views']['supplier_due_summary']['Row'];
 type ProductRow = Database['public']['Tables']['products']['Row'];
@@ -665,18 +666,15 @@ export function PurchasesPage() {
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <label className="flex flex-col gap-1 text-sm font-semibold">
               <span>{locale === 'ta' ? 'விநியோகஸ்தர் *' : 'Supplier *'}</span>
-              <select
-                required
+              <Select
                 value={purchaseSupplierId}
-                onChange={(e) => setPurchaseSupplierId(e.target.value)}
-                className="min-h-12 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              >
-                {suppliers.map((s) => (
-                  <option key={s.supplier_id} value={s.supplier_id ?? ''}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
+                onValueChange={setPurchaseSupplierId}
+                ariaLabel={locale === 'ta' ? 'விநியோகஸ்தர்' : 'Supplier'}
+                options={suppliers.map((s) => ({
+                  value: s.supplier_id ?? '',
+                  label: s.name ?? '',
+                }))}
+              />
             </label>
             <label className="flex flex-col gap-1 text-sm font-semibold">
               <span>{locale === 'ta' ? 'பில் எண் (விருப்பம்)' : 'Invoice # (optional)'}</span>
@@ -706,17 +704,16 @@ export function PurchasesPage() {
               >
                 <label className="flex flex-col gap-0.5 text-[11px] font-semibold">
                   <span>{locale === 'ta' ? 'பொருள்' : 'Product'}</span>
-                  <select
+                  <Select
+                    size="sm"
                     value={row.productId}
-                    onChange={(e) => updateDraftRow(row.id, { productId: e.target.value })}
-                    className="min-h-10 w-full rounded-md border border-input bg-background px-2 text-xs"
-                  >
-                    {products.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {locale === 'ta' && p.name_ta ? p.name_ta : p.name} ({p.unit})
-                      </option>
-                    ))}
-                  </select>
+                    onValueChange={(nextId) => updateDraftRow(row.id, { productId: nextId })}
+                    ariaLabel={locale === 'ta' ? 'பொருள்' : 'Product'}
+                    options={products.map((p) => ({
+                      value: p.id,
+                      label: `${locale === 'ta' && p.name_ta ? p.name_ta : p.name} (${p.unit})`,
+                    }))}
+                  />
                 </label>
 
                 <label className="flex flex-col gap-0.5 text-[11px] font-semibold">
@@ -784,15 +781,16 @@ export function PurchasesPage() {
             </label>
             <label className="flex flex-col gap-1 text-sm font-semibold">
               <span>{locale === 'ta' ? 'முறை' : 'Mode'}</span>
-              <select
+              <Select
                 value={payMode}
-                onChange={(e) => setPayMode(e.target.value as PayMode)}
-                className="min-h-12 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              >
-                <option value="cash">Cash</option>
-                <option value="upi">UPI</option>
-                <option value="bank">Bank</option>
-              </select>
+                onValueChange={(next) => setPayMode(next as PayMode)}
+                ariaLabel={locale === 'ta' ? 'முறை' : 'Mode'}
+                options={[
+                  { value: 'cash', label: 'Cash' },
+                  { value: 'upi', label: 'UPI' },
+                  { value: 'bank', label: 'Bank' },
+                ]}
+              />
             </label>
           </div>
 

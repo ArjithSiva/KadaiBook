@@ -154,17 +154,20 @@ export function PosShell() {
       {/* Main content area */}
       <div className="flex min-w-0 flex-1 flex-col lg:h-dvh lg:overflow-hidden">
         {/* Top slim header (solid opaque bg-card — zero scroll bleed-through) */}
-        <header className="sticky top-0 z-30 flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3 pt-[env(safe-area-inset-top)] md:px-5 lg:static">
-          <div className="flex min-w-0 items-center gap-2">
+        <header className="sticky top-0 z-30 flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-3 pt-[env(safe-area-inset-top)] md:px-5 lg:static">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
             <BrandLogoMark className="h-7 w-7 shrink-0 md:hidden" />
             <span className="truncate text-sm font-bold text-foreground md:text-base">
               {shop?.name ?? t.shopPlaceholder}
             </span>
+            <span
+              className="hidden h-1 w-1 shrink-0 rounded-full bg-border sm:inline-block"
+              aria-hidden="true"
+            />
+            <SyncStatusPill className="shrink-0" />
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <SyncStatusPill />
-
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={toggleLocale}

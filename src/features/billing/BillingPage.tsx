@@ -40,7 +40,7 @@ import {
   type PaymentSplit,
 } from '@/lib/money';
 import { getDeviceCode, nextBillNumber } from '@/lib/device';
-import { offlineDb, type HeldBillEntry } from '@/lib/db';
+import { getShopDb, migrateLegacyDbForShop, type HeldBillEntry } from '@/lib/db';
 import { enqueueOutbox, isNetworkError, syncOutboxNow } from '@/lib/sync';
 import { haptics } from '@/lib/haptics';
 import { sound } from '@/lib/sound';
@@ -55,6 +55,7 @@ import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { QtySheet } from './QtySheet';
 import { UpiQrSheet } from './UpiQrSheet';
 
@@ -170,7 +171,8 @@ export function BillingPage() {
   const loadHeldBills = useCallback(async () => {
     if (!membership) return;
     try {
-      const list = await offlineDb.heldBills
+      await migrateLegacyDbForShop(membership.shopId);
+      const list = await getShopDb(membership.shopId).heldBills
         .where('shop_id')
         .equals(membership.shopId)
         .reverse()
@@ -235,21 +237,24 @@ export function BillingPage() {
         }
         setStockMap(nextStock);
 
-        // Refresh offline Dexie cache silently for airplane-mode billing
+        // Refresh isolated per-shop offline Dexie cache silently for airplane-mode billing
+        const shopDb = getShopDb(membership.shopId);
         if (prodRes.data && prodRes.data.length > 0) {
-          await offlineDb.products.bulkPut(
+          await shopDb.products.bulkPut(
             prodRes.data.map((p) => ({ ...p, stock_qty: nextStock.get(p.id) ?? 0 }))
           );
         }
         if (custRes.data && custRes.data.length > 0) {
-          await offlineDb.customers.bulkPut(
+          await shopDb.customers.bulkPut(
             custRes.data.map((c) => ({ ...c, due_paise: 0 }))
           );
         }
       } else {
+        await migrateLegacyDbForShop(membership.shopId);
+        const shopDb = getShopDb(membership.shopId);
         const [cachedProds, cachedCusts] = await Promise.all([
-          offlineDb.products.where('shop_id').equals(membership.shopId).toArray(),
-          offlineDb.customers.where('shop_id').equals(membership.shopId).toArray(),
+          shopDb.products.where('shop_id').equals(membership.shopId).toArray(),
+          shopDb.customers.where('shop_id').equals(membership.shopId).toArray(),
         ]);
         setProducts(cachedProds);
         setCustomers(cachedCusts);
@@ -258,10 +263,12 @@ export function BillingPage() {
         setStockMap(offlineStock);
       }
     } catch (err) {
-      // Fallback to Dexie cache if offline/network dropped mid-request
+      // Fallback to isolated per-shop Dexie cache if offline/network dropped mid-request
+      await migrateLegacyDbForShop(membership.shopId);
+      const shopDb = getShopDb(membership.shopId);
       const [cachedProds, cachedCusts] = await Promise.all([
-        offlineDb.products.where('shop_id').equals(membership.shopId).toArray(),
-        offlineDb.customers.where('shop_id').equals(membership.shopId).toArray(),
+        shopDb.products.where('shop_id').equals(membership.shopId).toArray(),
+        shopDb.customers.where('shop_id').equals(membership.shopId).toArray(),
       ]);
       if (cachedProds.length > 0) {
         setProducts(cachedProds);
@@ -464,7 +471,7 @@ export function BillingPage() {
 
     setSubmitting(true);
     try {
-      const deviceCode = getDeviceCode();
+      const deviceCode = getDeviceCode(membership.shopId);
       const billNumber = nextBillNumber(membership.shopId, deviceCode);
       const billId = crypto.randomUUID();
       const payload = {
@@ -727,7 +734,7 @@ export function BillingPage() {
       total_paise: totalPaise,
       created_at: new Date().toISOString(),
     };
-    await offlineDb.heldBills.put(entry);
+    await getShopDb(membership.shopId).heldBills.put(entry);
     haptics.tap();
     setCart([]);
     setDiscountMode('none');
@@ -757,7 +764,9 @@ export function BillingPage() {
     setDiscountVal(entry.discount_val);
     setTab('new');
     setHeldListOpen(false);
-    await offlineDb.heldBills.delete(entry.id);
+    if (membership) {
+      await getShopDb(membership.shopId).heldBills.delete(entry.id);
+    }
     await loadHeldBills();
     if (skipped > 0) {
       showToast(`${skipped} unavailable item(s) skipped.`);
@@ -766,7 +775,9 @@ export function BillingPage() {
   };
 
   const handleDeleteHeldBill = async (id: string) => {
-    await offlineDb.heldBills.delete(id);
+    if (membership) {
+      await getShopDb(membership.shopId).heldBills.delete(id);
+    }
     await loadHeldBills();
     haptics.tap();
   };
@@ -888,7 +899,7 @@ export function BillingPage() {
       disabled={overlayOpen}
       onRefresh={async () => {
         if (navigator.onLine) {
-          await syncOutboxNow();
+          await syncOutboxNow(membership?.shopId);
         }
         await loadData();
       }}
@@ -899,7 +910,7 @@ export function BillingPage() {
         <div
           role="tablist"
           aria-label="Billing view"
-          className="inline-flex rounded-xl border border-border bg-card p-1"
+          className="inline-flex rounded-xl border border-border bg-secondary/80 p-1"
         >
           <button
             type="button"
@@ -911,7 +922,7 @@ export function BillingPage() {
             aria-selected={tab === 'new'}
             className={`relative min-h-10 rounded-lg px-4 text-xs font-bold transition-colors duration-[120ms] ${
               tab === 'new'
-                ? 'text-primary-foreground'
+                ? 'text-foreground'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -919,7 +930,7 @@ export function BillingPage() {
               <motion.span
                 layoutId="kb-billing-tab"
                 transition={{ duration: 0.14, ease: 'easeOut' }}
-                className="absolute inset-0 rounded-lg bg-primary"
+                className="absolute inset-0 rounded-lg border border-border bg-card shadow-sm"
                 aria-hidden="true"
               />
             )}
@@ -937,7 +948,7 @@ export function BillingPage() {
             aria-selected={tab === 'recent'}
             className={`relative inline-flex min-h-10 items-center gap-1.5 rounded-lg px-4 text-xs font-bold transition-colors duration-[120ms] ${
               tab === 'recent'
-                ? 'text-primary-foreground'
+                ? 'text-foreground'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -945,7 +956,7 @@ export function BillingPage() {
               <motion.span
                 layoutId="kb-billing-tab"
                 transition={{ duration: 0.14, ease: 'easeOut' }}
-                className="absolute inset-0 rounded-lg bg-primary"
+                className="absolute inset-0 rounded-lg border border-border bg-card shadow-sm"
                 aria-hidden="true"
               />
             )}
@@ -970,7 +981,7 @@ export function BillingPage() {
             </button>
           )}
           <span className="font-mono text-xs font-semibold text-muted-foreground tabular-nums">
-            Device {getDeviceCode()}
+            Device {getDeviceCode(membership?.shopId)}
           </span>
         </div>
       </div>
@@ -1131,18 +1142,20 @@ export function BillingPage() {
                 />
               </div>
               <Button
-                variant="outline"
+                variant="secondary"
                 size="icon"
                 onClick={() => setScannerOpen(true)}
                 aria-label={locale === 'ta' ? 'பார்கோடு ஸ்கேன்' : 'Scan barcode'}
+                className="rounded-xl bg-secondary/80 text-kb-pay hover:border-kb-pay/55 hover:bg-kb-ok-surface"
               >
                 <ScanBarcode className="h-5 w-5" aria-hidden="true" />
               </Button>
               <Button
-                variant="outline"
+                variant="secondary"
                 size="icon"
                 onClick={() => setVoiceOpen(true)}
                 aria-label={locale === 'ta' ? 'குரல் பில்லிங்' : 'Voice billing'}
+                className="rounded-xl bg-secondary/80 text-primary hover:border-primary/55 hover:bg-primary/10"
               >
                 <Mic className="h-5 w-5" aria-hidden="true" />
               </Button>
@@ -1204,11 +1217,13 @@ export function BillingPage() {
                           longPressTimerRef.current = null;
                         }
                       }}
-                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-secondary px-3 text-xs font-bold text-foreground transition-[transform,border-color] duration-[100ms] hover:border-primary/50 active:scale-[0.97]"
+                      className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-2.5 pr-2 text-xs font-bold text-foreground shadow-[0_1px_2px_rgba(18,9,15,0.08)] transition-[transform,border-color,background-color] duration-[100ms] hover:border-primary/55 hover:bg-secondary/60 active:scale-[0.97]"
                     >
-                      <Plus className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                      <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-secondary text-primary">
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
                       <span>{locale === 'ta' && p.name_ta ? p.name_ta : p.name}</span>
-                      <span className="text-muted-foreground tabular-nums">
+                      <span className="rounded-md border border-kb-gold/30 bg-kb-gold-surface px-1.5 py-0.5 text-[11px] font-extrabold text-kb-gold tabular-nums">
                         {formatPaise(p.price_paise)}
                       </span>
                       {isOut && (
@@ -1322,45 +1337,45 @@ export function BillingPage() {
                 Customer (required for credit)
               </label>
               <div className="flex gap-1.5">
-                <select
+                <Select
                   value={customerId}
-                  onChange={(e) => setCustomerId(e.target.value)}
-                  className="min-h-12 flex-1 rounded-md border border-input bg-background px-2.5 text-sm"
-                  aria-label="Select customer"
-                >
-                  <option value="">Walk-in customer</option>
-                  {customers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={setCustomerId}
+                  ariaLabel="Select customer"
+                  placeholder="Walk-in customer"
+                  options={[
+                    { value: '', label: 'Walk-in customer' },
+                    ...customers.map((c) => ({ value: c.id, label: c.name })),
+                  ]}
+                  className="flex-1"
+                />
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   size="icon"
                   onClick={() => setCustSheetOpen(true)}
                   aria-label="Quick add customer"
+                  className="rounded-xl bg-secondary/80 text-primary hover:border-primary/55 hover:bg-primary/10"
                 >
                   <UserPlus className="h-4 w-4" aria-hidden="true" />
                 </Button>
               </div>
             </div>
 
-            {/* Discount */}
+            {/* Discount (recessed segmented control with elevated active thumb) */}
             <div className="flex flex-col gap-1">
               <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                 Discount
               </span>
-              <div className="flex gap-1.5">
+              <div className="flex gap-1 rounded-xl border border-border bg-secondary/80 p-1">
                 {(['none', 'flat', 'percent'] as const).map((m) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => setDiscountMode(m)}
-                    className={`min-h-10 flex-1 rounded-md border text-xs font-bold ${
+                    aria-pressed={discountMode === m}
+                    className={`min-h-10 flex-1 rounded-lg text-xs font-bold transition-[background-color,color,box-shadow,border-color] duration-[110ms] ${
                       discountMode === m
-                        ? 'border-primary bg-primary text-primary-foreground'
-                        : 'border-border bg-background text-foreground'
+                        ? 'border border-border bg-card text-foreground shadow-sm'
+                        : 'border border-transparent text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     {m === 'none' ? 'None' : m === 'flat' ? '₹ Flat' : '% Off'}
@@ -1381,7 +1396,7 @@ export function BillingPage() {
               )}
             </div>
 
-            {/* Payment mode (2×2 Saffron & Obsidian tiles) */}
+            {/* Payment mode (2×2 distinct warm-accent tactile cards) */}
             <div className="flex flex-col gap-1.5">
               <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                 Payment mode
@@ -1389,12 +1404,40 @@ export function BillingPage() {
               <div className="grid grid-cols-2 gap-2">
                 {(
                   [
-                    ['cash', 'Cash', Banknote],
-                    ['upi', 'UPI', QrCode],
-                    ['credit', 'Credit', UserRound],
-                    ['split', 'Split', Split],
+                    {
+                      id: 'cash',
+                      label: 'Cash',
+                      Icon: Banknote,
+                      activeCls: 'border-kb-gold bg-kb-gold-surface text-kb-gold ring-1 ring-kb-gold/40',
+                      iconBg: 'bg-kb-gold-surface text-kb-gold border-kb-gold/30',
+                      dotCls: 'border-kb-gold bg-kb-gold',
+                    },
+                    {
+                      id: 'upi',
+                      label: 'UPI',
+                      Icon: QrCode,
+                      activeCls: 'border-primary bg-primary/12 text-primary ring-1 ring-primary/40',
+                      iconBg: 'bg-primary/12 text-primary border-primary/25',
+                      dotCls: 'border-primary bg-primary',
+                    },
+                    {
+                      id: 'credit',
+                      label: 'Credit',
+                      Icon: UserRound,
+                      activeCls: 'border-kb-due bg-kb-due-surface text-kb-due ring-1 ring-kb-due/40',
+                      iconBg: 'bg-kb-due-surface text-kb-due border-kb-due/25',
+                      dotCls: 'border-kb-due bg-kb-due',
+                    },
+                    {
+                      id: 'split',
+                      label: 'Split',
+                      Icon: Split,
+                      activeCls: 'border-kb-bronze bg-kb-bronze-surface text-kb-bronze ring-1 ring-kb-bronze/40',
+                      iconBg: 'bg-kb-bronze-surface text-kb-bronze border-kb-bronze/25',
+                      dotCls: 'border-kb-bronze bg-kb-bronze',
+                    },
                   ] as const
-                ).map(([id, label, Icon]) => {
+                ).map(({ id, label, Icon, activeCls, iconBg, dotCls }) => {
                   const active = payChoice === id;
                   return (
                     <button
@@ -1405,16 +1448,28 @@ export function BillingPage() {
                         setPayChoice(id);
                       }}
                       aria-pressed={active}
-                      className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border text-xs font-bold transition-[transform,border-color,background-color] duration-[110ms] active:scale-[0.97] ${
+                      className={`relative flex min-h-13 items-center justify-between gap-2 rounded-xl border px-3 text-xs font-bold transition-[transform,border-color,background-color,box-shadow] duration-[110ms] active:scale-[0.97] ${
                         active
-                          ? id === 'credit'
-                            ? 'border-kb-due bg-kb-due-surface text-kb-due'
-                            : 'border-primary bg-kb-ok-surface text-kb-ok'
-                          : 'border-border bg-secondary/50 text-foreground hover:border-primary/40'
+                          ? `${activeCls} shadow-sm`
+                          : 'border-border bg-secondary/50 text-foreground hover:border-primary/40 hover:bg-secondary/80'
                       }`}
                     >
-                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>{label}</span>
+                      <span className="flex items-center gap-2">
+                        <span
+                          className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${iconBg}`}
+                        >
+                          <Icon className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <span>{label}</span>
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                          active ? `${dotCls} text-background` : 'border-border bg-card'
+                        }`}
+                      >
+                        {active && <span className="h-1.5 w-1.5 rounded-full bg-current" />}
+                      </span>
                     </button>
                   );
                 })}
@@ -1562,7 +1617,7 @@ export function BillingPage() {
         upiId={shop?.upi_id}
         shopName={shop?.name ?? 'KadaiBook'}
         amountPaise={upiAmountPaise}
-        billNumber={`${getDeviceCode()}-next`}
+        billNumber={`${getDeviceCode(membership?.shopId)}-next`}
         confirming={submitting}
         onConfirmReceived={() => void commitBill()}
       />

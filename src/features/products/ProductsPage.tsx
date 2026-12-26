@@ -21,6 +21,7 @@ import { Badge } from '@/components/ui/badge';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 
 type ProductRow = Database['public']['Tables']['products']['Row'];
@@ -541,17 +542,12 @@ export function ProductsPage() {
             </label>
             <label className="flex flex-col gap-1 text-sm font-semibold">
               <span>Unit *</span>
-              <select
+              <Select
                 value={unit}
-                onChange={(e) => setUnit(e.target.value)}
-                className="min-h-12 w-full rounded-md border border-input bg-background px-3 py-2 text-base"
-              >
-                {UNITS.map((u) => (
-                  <option key={u} value={u}>
-                    {u}
-                  </option>
-                ))}
-              </select>
+                onValueChange={setUnit}
+                ariaLabel="Unit"
+                options={UNITS.map((u) => ({ value: u, label: u }))}
+              />
             </label>
           </div>
 
@@ -682,15 +678,16 @@ export function ProductsPage() {
             </label>
             <label className="flex flex-col gap-1 text-sm font-semibold">
               <span>Reason</span>
-              <select
+              <Select
                 value={adjustReason}
-                onChange={(e) => setAdjustReason(e.target.value as StockReason)}
-                className="min-h-12 w-full rounded-md border border-input bg-background px-3 py-2 text-base"
-              >
-                <option value="purchase">Purchase</option>
-                <option value="opening">Opening stock</option>
-                <option value="adjust">Adjustment</option>
-              </select>
+                onValueChange={(next) => setAdjustReason(next as StockReason)}
+                ariaLabel="Reason"
+                options={[
+                  { value: 'purchase', label: 'Purchase' },
+                  { value: 'opening', label: 'Opening stock' },
+                  { value: 'adjust', label: 'Adjustment' },
+                ]}
+              />
             </label>
           </div>
 

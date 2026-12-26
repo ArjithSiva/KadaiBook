@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CloudOff, RefreshCw } from 'lucide-react';
+import { useAuth } from '@/features/auth/AuthContext';
 import { useI18n } from '@/i18n/useI18n';
 import { subscribeOutboxCount, syncOutboxNow } from '@/lib/sync';
 import { updateAppBadge } from '@/lib/pwaRetention';
@@ -11,6 +12,8 @@ export interface SyncStatusPillProps {
 
 export function SyncStatusPill({ className }: SyncStatusPillProps) {
   const { t } = useI18n();
+  const { membership } = useAuth();
+  const shopId = membership?.shopId;
   const [online, setOnline] = useState<boolean>(() =>
     typeof navigator === 'undefined' ? true : navigator.onLine
   );
@@ -21,11 +24,12 @@ export function SyncStatusPill({ className }: SyncStatusPillProps) {
     const unsub = subscribeOutboxCount((count) => {
       setPendingCount(count);
       updateAppBadge(count);
-    });
+    }, shopId);
     const handleOnline = () => {
       setOnline(true);
+      if (!shopId) return;
       setSyncing(true);
-      void syncOutboxNow().finally(() => setSyncing(false));
+      void syncOutboxNow(shopId).finally(() => setSyncing(false));
     };
     const handleOffline = () => setOnline(false);
 
@@ -34,8 +38,8 @@ export function SyncStatusPill({ className }: SyncStatusPillProps) {
 
     // Periodic retry every 30s if online and queue is non-empty
     const interval = window.setInterval(() => {
-      if (navigator.onLine) {
-        void syncOutboxNow();
+      if (navigator.onLine && shopId) {
+        void syncOutboxNow(shopId);
       }
     }, 30_000);
 
@@ -45,12 +49,12 @@ export function SyncStatusPill({ className }: SyncStatusPillProps) {
       window.removeEventListener('offline', handleOffline);
       window.clearInterval(interval);
     };
-  }, []);
+  }, [shopId]);
 
   const handleManualSync = () => {
-    if (!online || syncing || pendingCount === 0) return;
+    if (!online || syncing || pendingCount === 0 || !shopId) return;
     setSyncing(true);
-    void syncOutboxNow().finally(() => setSyncing(false));
+    void syncOutboxNow(shopId).finally(() => setSyncing(false));
   };
 
   if (!online) {
