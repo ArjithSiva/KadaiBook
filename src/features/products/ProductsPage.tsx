@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import {
   AlertTriangle,
   Edit3,
@@ -349,6 +350,7 @@ export function ProductsPage() {
   };
 
   return (
+    <PullToRefresh onRefresh={loadProducts}>
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="m-0 text-xl font-bold">
@@ -712,5 +714,6 @@ export function ProductsPage() {
         </Suspense>
       )}
     </div>
+    </PullToRefresh>
   );
 }

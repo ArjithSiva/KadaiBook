@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useI18n } from '@/i18n/useI18n';
 import { subscribeOutboxCount } from '@/lib/sync';
@@ -67,6 +68,7 @@ export function DayClosePage() {
   }, [loadSummary]);
 
   return (
+    <PullToRefresh onRefresh={loadSummary}>
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="m-0 text-xl font-bold">
@@ -148,6 +150,7 @@ export function DayClosePage() {
         </>
       ) : null}
     </div>
+    </PullToRefresh>
   );
 }
 

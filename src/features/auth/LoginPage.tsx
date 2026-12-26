@@ -61,7 +61,7 @@ function BrandMark({ className = 'h-8 w-8' }: { className?: string }) {
 }
 
 export function LoginPage() {
-  const { t, locale, toggleLocale } = useI18n();
+  const { t, toggleLocale } = useI18n();
   const { resolvedTheme, toggleTheme } = useTheme();
   const { user, membership, loading, signIn, signUp } = useAuth();
   const pwa = usePwaInstall();
@@ -264,9 +264,7 @@ export function LoginPage() {
               <div className="flex min-w-0 items-center gap-2 font-semibold text-foreground">
                 <Download className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                 <span className="truncate">
-                  {locale === 'ta'
-                    ? 'வேகமாக பயன்படுத்த செயலி நிறுவவும்'
-                    : 'Install KadaiBook for faster billing'}
+                  {t.pwa.installBanner}
                 </span>
               </div>
               <div className="flex shrink-0 items-center gap-1">
@@ -280,7 +278,7 @@ export function LoginPage() {
                     }
                   }}
                 >
-                  {locale === 'ta' ? 'நிறுவு' : 'Install'}
+                  {t.actions.install}
                 </Button>
                 <button
                   type="button"
@@ -414,29 +412,17 @@ export function LoginPage() {
       <Dialog
         open={iosGuideOpen}
         onOpenChange={setIosGuideOpen}
-        title={locale === 'ta' ? 'முகப்புத் திரையில் சேர்' : 'Add to Home Screen'}
-        description={
-          locale === 'ta'
-            ? 'Safari-இல் KadaiBook-ஐ செயலியாக நிறுவ:'
-            : 'Install KadaiBook on iPhone or iPad Safari:'
-        }
+        title={t.pwa.iosGuideTitle}
+        description={t.pwa.iosGuideDescription}
       >
         <ol className="m-0 flex list-decimal flex-col gap-2 pl-5 text-sm text-foreground">
           <li>
-            {locale === 'ta' ? 'கீழே உள்ள ' : 'Tap the '}
+            {t.pwa.iosStep1Before}
             <Share className="inline h-4 w-4 text-primary" aria-hidden="true" />
-            {locale === 'ta' ? ' Share பொத்தானைத் தட்டவும்.' : ' Share button.'}
+            {t.pwa.iosStep1After}
           </li>
-          <li>
-            {locale === 'ta'
-              ? '"Add to Home Screen" என்பதைத் தேர்ந்தெடுக்கவும்.'
-              : 'Scroll and tap "Add to Home Screen".'}
-          </li>
-          <li>
-            {locale === 'ta'
-              ? '"Add" என்பதைத் தட்டினால் கடையில் உடனே திறக்கலாம்.'
-              : 'Tap "Add" to launch KadaiBook full-screen.'}
-          </li>
+          <li>{t.pwa.iosStep2}</li>
+          <li>{t.pwa.iosStep3}</li>
         </ol>
       </Dialog>
     </div>

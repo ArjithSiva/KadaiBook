@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { AlertTriangle, ChevronRight, MessageCircle, Phone, Search, UserPlus } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useI18n } from '@/i18n/useI18n';
@@ -145,6 +146,7 @@ export function CustomersPage() {
   );
 
   return (
+    <PullToRefresh onRefresh={loadCustomers}>
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -322,5 +324,6 @@ export function CustomersPage() {
         </form>
       </BottomSheet>
     </div>
+    </PullToRefresh>
   );
 }

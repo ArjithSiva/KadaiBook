@@ -22,12 +22,29 @@
   },
   "actions": {
     "close": "Close",
+    "logout": "Logout",
+    "install": "Install",
+    "installApp": "Install KadaiBook",
     "switchLanguage": "தமிழ்",
     "lightMode": "Light mode",
     "darkMode": "Dark mode",
     "systemMode": "System theme",
     "print": "Print 58 mm",
     "backToBilling": "Back to Billing"
+  },
+  "pwa": {
+    "pullToRefresh": "Pull to refresh",
+    "releaseToSync": "Release to sync",
+    "refreshing": "Refreshing...",
+    "installBanner": "Install KadaiBook for faster billing",
+    "installDevice": "Install KadaiBook on this device",
+    "wakeLockLabel": "Keep screen awake while billing",
+    "iosGuideTitle": "Add to Home Screen",
+    "iosGuideDescription": "Install KadaiBook on iPhone or iPad Safari:",
+    "iosStep1Before": "Tap the ",
+    "iosStep1After": " Share button.",
+    "iosStep2": "Scroll and tap \"Add to Home Screen\".",
+    "iosStep3": "Tap \"Add\" to launch KadaiBook full-screen."
   },
   "roles": {
     "owner": "Owner",
@@ -39,6 +56,9 @@
     "billing": {
       "title": "Billing",
       "phase": "Phase 1",
+      "cashReceived": "Cash received",
+      "returnChange": "Return change",
+      "exactCash": "Exact",
       "body": "Fast counter billing with search, favourites, loose quantities, discount, cash / UPI / credit, and split payment will live here."
     },
     "products": {

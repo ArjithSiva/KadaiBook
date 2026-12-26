@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import {
   ArrowDownLeft,
   Banknote,
@@ -417,6 +418,7 @@ export function PurchasesPage() {
   };
 
   return (
+    <PullToRefresh onRefresh={loadData}>
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -895,5 +897,6 @@ export function PurchasesPage() {
         </Suspense>
       )}
     </div>
+    </PullToRefresh>
   );
 }

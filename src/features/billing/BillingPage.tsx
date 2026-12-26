@@ -82,7 +82,7 @@ interface CompletedBillInfo {
 
 export function BillingPage() {
   const { membership, shop } = useAuth();
-  const { locale } = useI18n();
+  const { t, locale } = useI18n();
   const [cartListRef] = useAutoAnimate<HTMLUListElement>();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const longPressTimerRef = useRef<number | null>(null);
@@ -1057,17 +1057,16 @@ export function BillingPage() {
               {payChoice === 'cash' && totalPaise > 0 && (
                 <div className="mt-1 rounded-xl border border-border bg-secondary/40 p-2.5">
                   <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
-                    <span>{locale === 'ta' ? 'வாங்கிய பணம்' : 'Cash received'}</span>
+                    <span>{t.screens.billing.cashReceived}</span>
                     {changeDuePaise > 0 && (
                       <span className="font-bold text-primary tabular-nums">
-                        {locale === 'ta' ? 'மீதி: ' : 'Return change: '}
-                        {formatPaise(changeDuePaise)}
+                        {t.screens.billing.returnChange}: {formatPaise(changeDuePaise)}
                       </span>
                     )}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {cashQuickOptions.map((paise) => {
-                      const label = paise === totalPaise ? (locale === 'ta' ? 'சரியாக' : 'Exact') : `₹${Math.round(paise / 100)}`;
+                      const label = paise === totalPaise ? t.screens.billing.exactCash : `₹${Math.round(paise / 100)}`;
                       const isSelected = cashTenderPaise === paise;
                       return (
                         <button

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import {
   ArrowDownLeft,
   ArrowLeft,
@@ -187,6 +188,7 @@ export function CustomerLedgerPage() {
   });
 
   return (
+    <PullToRefresh onRefresh={loadLedger}>
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
       <div className="flex items-center gap-2">
         <Link
@@ -355,5 +357,6 @@ export function CustomerLedgerPage() {
         </form>
       </BottomSheet>
     </div>
+    </PullToRefresh>
   );
 }

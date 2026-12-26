@@ -22,12 +22,29 @@
   },
   "actions": {
     "close": "மூடு",
+    "logout": "வெளியேறு",
+    "install": "நிறுவு",
+    "installApp": "KadaiBook நிறுவவும்",
     "switchLanguage": "EN",
     "lightMode": "ஒளி பயன்முறை",
     "darkMode": "இருண்ட பயன்முறை",
     "systemMode": "கணினி தீம்",
     "print": "58 மிமீ அச்சு",
     "backToBilling": "பில்லிங்கிற்குத் திரும்பு"
+  },
+  "pwa": {
+    "pullToRefresh": "புதுப்பிக்க கீழே இழுக்கவும்",
+    "releaseToSync": "ஒத்திசைக்க விடுங்கள்",
+    "refreshing": "புதுப்பிக்கிறது...",
+    "installBanner": "வேகமாக பயன்படுத்த செயலி நிறுவவும்",
+    "installDevice": "KadaiBook-ஐ செயலியாக நிறுவவும்",
+    "wakeLockLabel": "பில் போடும்போது திரையை விழித்திருக்க வை",
+    "iosGuideTitle": "முகப்புத் திரையில் சேர்",
+    "iosGuideDescription": "Safari-இல் KadaiBook-ஐ செயலியாக நிறுவ:",
+    "iosStep1Before": "கீழே உள்ள ",
+    "iosStep1After": " Share பொத்தானைத் தட்டவும்.",
+    "iosStep2": "\"Add to Home Screen\" என்பதைத் தேர்ந்தெடுக்கவும்.",
+    "iosStep3": "\"Add\" என்பதைத் தட்டினால் கடையில் உடனே திறக்கலாம்."
   },
   "roles": {
     "owner": "உரிமையாளர்",
@@ -39,6 +56,9 @@
     "billing": {
       "title": "பில்லிங்",
       "phase": "கட்டம் 1",
+      "cashReceived": "வாங்கிய பணம்",
+      "returnChange": "மீதி",
+      "exactCash": "சரியாக",
       "body": "தேடல், அடிக்கடி விற்பனை, எடை அளவு, தள்ளுபடி, ரொக்கம் / UPI / கடன் மற்றும் பிரித்து கட்டும் வசதி இங்கு வரும்."
     },
     "products": {

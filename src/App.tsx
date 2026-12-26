@@ -6,13 +6,17 @@ import { I18nProvider } from '@/i18n/useI18n';
 import { ThemeProvider } from '@/lib/theme';
 import { AuthProvider } from '@/features/auth/AuthContext';
 import { AuthGuard } from '@/features/auth/AuthGuard';
-import { LoginPage } from '@/features/auth/LoginPage';
-import { SetupPage } from '@/features/auth/SetupPage';
 import { PosShell } from '@/components/PosShell';
 import { PwaUpdateToast } from '@/components/PwaUpdateToast';
 import { BillingPage } from '@/features/billing/BillingPage';
 
-// Lazy-load non-billing routes to keep /billing fast on cheap Android phones.
+// Lazy-load non-billing routes (including auth front doors) to keep initial /billing chunk lean.
+const LoginPage = lazy(() =>
+  import('@/features/auth/LoginPage').then((m) => ({ default: m.LoginPage }))
+);
+const SetupPage = lazy(() =>
+  import('@/features/auth/SetupPage').then((m) => ({ default: m.SetupPage }))
+);
 const ProductsPage = lazy(() =>
   import('@/features/products/ProductsPage').then((m) => ({ default: m.ProductsPage }))
 );

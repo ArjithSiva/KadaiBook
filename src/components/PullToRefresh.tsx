@@ -19,7 +19,7 @@ export function PullToRefresh({
   children,
   className,
 }: PullToRefreshProps) {
-  const { locale } = useI18n();
+  const { t } = useI18n();
   const [pullY, setPullY] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -88,16 +88,10 @@ export function PullToRefresh({
 
   const progress = Math.min(1, pullY / PULL_THRESHOLD);
   const label = refreshing
-    ? locale === 'ta'
-      ? 'புதுப்பிக்கிறது...'
-      : 'Refreshing...'
+    ? t.pwa.refreshing
     : pullY >= PULL_THRESHOLD
-      ? locale === 'ta'
-        ? 'ஒத்திசைக்க விடுங்கள்'
-        : 'Release to sync'
-      : locale === 'ta'
-        ? 'புதுப்பிக்க கீழே இழுக்கவும்'
-        : 'Pull to refresh';
+      ? t.pwa.releaseToSync
+      : t.pwa.pullToRefresh;
 
   return (
     <div

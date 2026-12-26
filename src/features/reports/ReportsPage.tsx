@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import {
   AlertTriangle,
   Banknote,
@@ -162,6 +163,7 @@ export function ReportsPage() {
   }
 
   return (
+    <PullToRefresh onRefresh={loadReport}>
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -470,5 +472,6 @@ export function ReportsPage() {
         </>
       ) : null}
     </div>
+    </PullToRefresh>
   );
 }
