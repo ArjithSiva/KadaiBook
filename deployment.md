@@ -2,7 +2,7 @@
 
 ## Environments
 - **Local dev:** Vite dev server connected to a **hosted Supabase dev project** in **`ap-south-1` (Mumbai)** (no Docker required).
-- **Production hosting:** Cloudflare Pages (static Vite build in `dist/`).
+- **Production hosting:** Cloudflare Workers Static Assets (`https://kadaibook.sec24ci016.workers.dev`, static Vite build in `dist/`).
 - **Backend:** Supabase (Postgres migrations, Auth, RLS, Edge Functions).
 
 ## 1. Supabase (Hosted, Dockerless CLI workflow)
@@ -36,19 +36,19 @@ Set these in Supabase Dashboard (or `npx supabase secrets set KEY=VALUE`). Never
 - `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (Phase 4 rate limits)
 - `RESEND_API_KEY`, `MAIL_FROM` (Phase 3 — custom domain not yet available)
 
-## 3. GitHub + Cloudflare Pages Deployment
+## 3. GitHub + Cloudflare Workers Static Assets Deployment
 
 1. Create an empty GitHub repository and push your local `main` branch:
    ```powershell
    git remote add origin https://github.com/<your-username>/kadaibook.git
    git push -u origin main
    ```
-2. In **Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git**, select the `kadaibook` repository:
-   - **Framework preset:** React (Vite)
+2. In **Cloudflare Dashboard → Workers & Pages → Create → Workers**, connect the `kadaibook` repository:
+   - **Worker name:** `kadaibook` (matches `wrangler.jsonc`)
    - **Build command:** `npm run build`
-   - **Build output directory:** `dist`
-   - **SPA fallback:** `public/_redirects` contains `/* /index.html 200` so direct loads/refreshes of `/s/:shop-slug` and app routes return `index.html`.
-3. Add **Environment variables** (Production & Preview):
+   - **Deploy config:** `wrangler.jsonc` serves `./dist` with `"not_found_handling": "single-page-application"` so direct loads/refreshes of `/s/:shop-slug` and app routes return `index.html` (do **not** add `public/_redirects` with `/* /index.html 200`, which triggers error `100324` on Workers Static Assets).
+   - **Live URL:** `https://kadaibook.sec24ci016.workers.dev`
+3. Add **Environment variables** (Build / Production):
    - `VITE_SUPABASE_URL` = `https://YOUR_PROJECT_REF.supabase.co`
    - `VITE_SUPABASE_PUBLISHABLE_KEY` = `sb_publishable_...`
 4. Deploy! Every subsequent `git push origin main` triggers an automatic build and deploy.

@@ -95,7 +95,7 @@
   --destructive-foreground: #ffffff;
   --border: var(--kb-border-light);
   --input: var(--kb-border-light);
-  --ring: var(--kb-pay-light);
+  --ring: var(--kb-primary-light);
 
   --kb-pay: var(--kb-pay-light);
   --kb-pay-foreground: var(--kb-pay-fg-light);
@@ -139,7 +139,7 @@
     --destructive-foreground: #14201b;
     --border: var(--kb-border-dark);
     --input: var(--kb-border-dark);
-    --ring: var(--kb-pay-dark);
+    --ring: var(--kb-primary-dark);
 
     --kb-pay: var(--kb-pay-dark);
     --kb-pay-foreground: var(--kb-pay-fg-dark);
@@ -171,7 +171,7 @@
   --destructive-foreground: #14201b;
   --border: var(--kb-border-dark);
   --input: var(--kb-border-dark);
-  --ring: var(--kb-pay-dark);
+  --ring: var(--kb-primary-dark);
 
   --kb-pay: var(--kb-pay-dark);
   --kb-pay-foreground: var(--kb-pay-fg-dark);
@@ -203,7 +203,7 @@
     --destructive-foreground: light-dark(#ffffff, #14201b);
     --border: light-dark(var(--kb-border-light), var(--kb-border-dark));
     --input: light-dark(var(--kb-border-light), var(--kb-border-dark));
-    --ring: light-dark(var(--kb-pay-light), var(--kb-pay-dark));
+    --ring: light-dark(var(--kb-primary-light), var(--kb-primary-dark));
 
     --kb-pay: light-dark(var(--kb-pay-light), var(--kb-pay-dark));
     --kb-pay-foreground: light-dark(var(--kb-pay-fg-light), var(--kb-pay-fg-dark));
@@ -236,7 +236,7 @@
   }
 
   :focus-visible {
-    outline: 3px solid var(--ring);
+    outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
 }

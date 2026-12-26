@@ -8,7 +8,7 @@ Source of truth for product scope, data model, and architecture: `KADAIBOOK_PROJ
 - **Offline (Phase 2):** `vite-plugin-pwa` + IndexedDB via Dexie with idempotent outbox queue.
 - **Backend:** Supabase (Postgres, Auth, RLS, Edge Functions). Use `sb_publishable_*` (browser) and `sb_secret_*` (Edge Functions only) — never legacy JWT `anon` / `service_role` keys. Dockerless CLI workflow (`npx supabase link` + `npx supabase db push`).
 - **Deferred Services:** Cloudinary (signed uploads), Upstash Redis (rate limiting), Bhashini (Tamil/English ASR), Gemini (`gemini-3.5-flash-lite` bill OCR draft), Groq (sales explanations), Resend (owner email summary — no custom domain yet).
-- **Hosting:** Cloudflare Pages (`npm run build` → `dist/`, SPA fallback in `public/_redirects`: `/* /index.html 200`).
+- **Hosting:** Cloudflare Workers Static Assets (`npm run build` → `dist/`, SPA fallback via `wrangler.jsonc` `assets.not_found_handling: "single-page-application"` — live at `https://kadaibook.sec24ci016.workers.dev`).
 
 ## Locked Phase 0 Decisions
 - **Design direction:** **A. Counter-first** — green `#0F5C46`, white `#FFFFFF`, ink `#14201B`, mint `#EEF5F1`, turmeric `#F2B705` (main Pay button), red `#B8322A` (dues only).

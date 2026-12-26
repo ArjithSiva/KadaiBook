@@ -10,7 +10,17 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'prompt',
-      includeAssets: ['icons/icon-192.svg', 'icons/icon-512.svg', '_redirects'],
+      includeAssets: [
+        'favicon.svg',
+        'og-image.png',
+        'icons/favicon-32.png',
+        'icons/apple-touch-icon.png',
+        'icons/icon-192.svg',
+        'icons/icon-512.svg',
+        'icons/icon-192.png',
+        'icons/icon-512.png',
+        'icons/icon-512-maskable.png',
+      ],
       manifest: {
         name: 'KadaiBook',
         short_name: 'KadaiBook',
@@ -21,6 +31,24 @@ export default defineConfig({
         start_url: '/billing',
         scope: '/',
         icons: [
+          {
+            src: '/icons/icon-192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/icons/icon-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/icons/icon-512-maskable.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
           {
             src: '/icons/icon-192.svg',
             sizes: '192x192',
