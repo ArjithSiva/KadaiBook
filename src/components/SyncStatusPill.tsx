@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CloudOff, RefreshCw, Wifi } from 'lucide-react';
+import { CloudOff, RefreshCw } from 'lucide-react';
 import { useI18n } from '@/i18n/useI18n';
 import { subscribeOutboxCount, syncOutboxNow } from '@/lib/sync';
 import { cn } from '@/lib/utils';
@@ -54,7 +54,7 @@ export function SyncStatusPill({ className }: SyncStatusPillProps) {
       <span
         role="status"
         className={cn(
-          'inline-flex min-h-8 items-center gap-1.5 rounded-md border border-kb-warn/40 bg-kb-warn-surface px-2 py-1 text-xs font-semibold text-kb-warn tabular-nums',
+          'inline-flex min-h-8 items-center gap-1.5 rounded-full border border-kb-due/40 bg-kb-due-surface px-2.5 py-1 text-xs font-semibold text-kb-due tabular-nums',
           className
         )}
       >
@@ -78,7 +78,7 @@ export function SyncStatusPill({ className }: SyncStatusPillProps) {
         title={label}
         aria-label={`${label}. Tap to sync now.`}
         className={cn(
-          'inline-flex min-h-8 items-center gap-1.5 rounded-md border border-kb-warn/40 bg-kb-warn-surface px-2 py-1 text-xs font-semibold text-kb-warn tabular-nums',
+          'inline-flex min-h-8 items-center gap-1.5 rounded-full border border-kb-warn/45 bg-kb-warn-surface px-2.5 py-1 text-xs font-semibold text-kb-warn tabular-nums transition-transform duration-[110ms] active:scale-[0.97]',
           className
         )}
       >
@@ -95,11 +95,14 @@ export function SyncStatusPill({ className }: SyncStatusPillProps) {
     <span
       role="status"
       className={cn(
-        'inline-flex min-h-8 items-center gap-1.5 rounded-md border border-kb-ok/30 bg-kb-ok-surface px-2 py-1 text-xs font-semibold text-kb-ok',
+        'inline-flex min-h-8 items-center gap-1.5 rounded-full border border-kb-ok/35 bg-kb-ok-surface px-2.5 py-1 text-xs font-semibold text-kb-ok',
         className
       )}
     >
-      <Wifi className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+        <span className="kb-status-ping absolute inline-flex h-full w-full rounded-full bg-kb-ok opacity-75" />
+        <span className="relative inline-flex h-2 w-2 rounded-full bg-kb-ok" />
+      </span>
       <span className="whitespace-nowrap">{t.status.online}</span>
     </span>
   );

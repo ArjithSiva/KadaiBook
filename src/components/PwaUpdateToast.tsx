@@ -15,9 +15,9 @@ export function PwaUpdateToast() {
   return (
     <div
       role="status"
-      className="fixed right-3 bottom-16 left-3 z-50 mx-auto flex max-w-md items-center justify-between gap-2 rounded-lg border border-border bg-card p-3 md:bottom-4"
+      className="fixed right-3 bottom-16 left-3 z-50 mx-auto flex max-w-md items-center justify-between gap-2 rounded-xl border border-primary/40 bg-card p-3 md:bottom-4"
     >
-      <div className="flex min-w-0 items-center gap-2 text-xs font-semibold">
+      <div className="flex min-w-0 items-center gap-2 text-xs font-semibold text-foreground">
         <RefreshCw className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
         <span>
           {locale === 'ta'

@@ -1,15 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { AlertTriangle, Check, Copy, Download, ExternalLink, Globe, LogOut, Save, Shield, UserPlus } from 'lucide-react';
+import { Check, Copy, Download, ExternalLink, Globe, LogOut, Save, Shield, UserPlus } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
+import { LogoutDialog, useSignOutWithGuard } from '@/features/auth/useSignOutWithGuard';
 import { useI18n } from '@/i18n/useI18n';
 import { useTheme, type ThemePreference } from '@/lib/theme';
 import { getDeviceCode, setDeviceCode } from '@/lib/device';
-import { subscribeOutboxCount } from '@/lib/sync';
 import { getSupabaseClient } from '@/lib/supabase';
 import { buildCsv, downloadCsv, paiseToCsvRupees } from '@/lib/csv';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 
 interface MemberRow {
@@ -21,7 +20,8 @@ interface MemberRow {
 export function SettingsPage() {
   const { t, locale, setLocale } = useI18n();
   const { theme, setTheme } = useTheme();
-  const { shop, membership, isOwner, user, signOut, refreshShop } = useAuth();
+  const { shop, membership, isOwner, user, refreshShop } = useAuth();
+  const logoutGuard = useSignOutWithGuard();
 
   const [name, setName] = useState(shop?.name ?? '');
   const [upiId, setUpiId] = useState(shop?.upi_id ?? '');
@@ -38,8 +38,6 @@ export function SettingsPage() {
   const [members, setMembers] = useState<MemberRow[]>([]);
   const [staffUserId, setStaffUserId] = useState('');
   const [staffMsg, setStaffMsg] = useState<string | null>(null);
-  const [pendingCount, setPendingCount] = useState(0);
-  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [exporting, setExporting] = useState<string | null>(null);
 
   const handleExportCsv = async (
@@ -166,15 +164,7 @@ export function SettingsPage() {
     }
   };
 
-  useEffect(() => subscribeOutboxCount(setPendingCount), []);
-
-  const handleSignOutClick = () => {
-    if (pendingCount > 0) {
-      setLogoutConfirmOpen(true);
-      return;
-    }
-    void signOut();
-  };
+  const handleSignOutClick = logoutGuard.requestSignOut;
 
   useEffect(() => {
     if (!shop) return;
@@ -543,33 +533,7 @@ export function SettingsPage() {
       )}
 
       {/* Logout guardrail when unsynced offline bills exist */}
-      <Dialog
-        open={logoutConfirmOpen}
-        onOpenChange={setLogoutConfirmOpen}
-        title="Unsynced offline bills waiting"
-        description={`You have ${pendingCount} unsynced ${pendingCount === 1 ? 'item' : 'items'} in the outbox on this device. Connect to the internet and sync first to avoid losing access to them.`}
-      >
-        <div className="flex flex-col gap-3">
-          <div className="flex items-start gap-2 rounded-md border border-kb-warn/40 bg-kb-warn-surface p-2.5 text-xs font-semibold text-kb-warn">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Signing out will NOT delete your local outbox queue, but syncing requires signing back in.</span>
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setLogoutConfirmOpen(false)}>
-              Stay signed in
-            </Button>
-            <Button
-              variant="due"
-              onClick={() => {
-                setLogoutConfirmOpen(false);
-                void signOut();
-              }}
-            >
-              Sign out anyway
-            </Button>
-          </div>
-        </div>
-      </Dialog>
+      <LogoutDialog guard={logoutGuard} />
     </div>
   );
 }

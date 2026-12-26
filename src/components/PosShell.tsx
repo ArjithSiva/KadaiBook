@@ -1,16 +1,17 @@
 import { useState } from 'react';
-import { NavLink, Outlet } from 'react-router';
+import { AnimatePresence, motion } from 'motion/react';
+import { NavLink, Outlet, useLocation } from 'react-router';
 import {
   BarChart3,
   Calculator,
   CalendarCheck,
   Languages,
+  LogOut,
   Menu,
   Moon,
   Package,
   Settings,
   Sparkles,
-  Store,
   Sun,
   Truck,
   Users,
@@ -18,8 +19,10 @@ import {
 import { useI18n } from '@/i18n/useI18n';
 import { useTheme } from '@/lib/theme';
 import { useAuth } from '@/features/auth/AuthContext';
+import { LogoutDialog, useSignOutWithGuard } from '@/features/auth/useSignOutWithGuard';
 import { SyncStatusPill } from '@/components/SyncStatusPill';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 interface NavItem {
@@ -29,12 +32,32 @@ interface NavItem {
   ownerOnly?: boolean;
 }
 
+function BrandLogoMark({ className = 'h-7 w-7' }: { className?: string }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 64 64"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect width="64" height="64" rx="14" fill="#0C0C0B" />
+      <rect x="2" y="2" width="60" height="60" rx="12" fill="none" stroke="#2E2B24" strokeWidth="2.5" />
+      <rect x="14" y="12" width="36" height="40" rx="6" fill="#171715" stroke="#2E2B24" strokeWidth="2" />
+      <rect x="20" y="20" width="24" height="5" rx="2.5" fill="#F5A623" />
+      <rect x="20" y="29" width="18" height="4" rx="2" fill="#A8A295" />
+      <rect x="20" y="38" width="24" height="8" rx="3" fill="#FFB020" />
+    </svg>
+  );
+}
+
 export function PosShell() {
-  const { t, toggleLocale } = useI18n();
+  const { t, locale, toggleLocale } = useI18n();
   const { resolvedTheme, toggleTheme } = useTheme();
-  const { isOwner, membership, shop } = useAuth();
+  const { isOwner, membership, shop, user } = useAuth();
+  const location = useLocation();
   const role = membership?.role ?? 'staff';
   const [moreOpen, setMoreOpen] = useState(false);
+  const logoutGuard = useSignOutWithGuard();
 
   const primaryItems: NavItem[] = [
     { to: '/billing', label: t.nav.billing, icon: Calculator },
@@ -55,48 +78,80 @@ export function PosShell() {
   ];
 
   const railItems: NavItem[] = [...primaryItems, ...secondaryItems];
+  const logoutLabel = locale === 'ta' ? 'வெளியேறு' : 'Logout';
 
   return (
     <div className="flex min-h-dvh bg-background text-foreground">
       {/* Desktop left navigation rail (>= md) */}
-      <aside className="hidden md:flex md:w-52 md:shrink-0 md:flex-col md:border-r md:border-border md:bg-secondary/60">
-        <div className="flex h-14 items-center gap-2 border-b border-border bg-[#0F5C46] px-4 text-white">
-          <Store className="h-5 w-5 shrink-0" aria-hidden="true" />
-          <span className="truncate text-base font-bold">{t.appName}</span>
+      <aside className="hidden md:flex md:w-56 md:shrink-0 md:flex-col md:border-r md:border-border md:bg-card">
+        <div className="flex h-14 items-center gap-2.5 border-b border-border px-4">
+          <BrandLogoMark className="h-8 w-8 shrink-0" />
+          <span className="truncate text-base font-extrabold tracking-tight text-foreground">
+            {t.appName}
+          </span>
         </div>
 
-        <nav className="flex flex-1 flex-col gap-1 p-2" aria-label="Main navigation">
+        <nav className="flex flex-1 flex-col gap-1 p-2.5" aria-label="Main navigation">
           {railItems.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
               className={({ isActive }) =>
                 cn(
-                  'flex min-h-12 items-center gap-3 rounded-md px-3 text-sm font-semibold transition-colors duration-[110ms]',
+                  'relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-semibold transition-colors duration-[110ms]',
                   isActive
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-foreground hover:bg-secondary'
+                    ? 'text-primary-foreground'
+                    : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
                 )
               }
             >
-              <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-              <span className="truncate">{label}</span>
+              {({ isActive }) => (
+                <>
+                  {isActive && (
+                    <motion.span
+                      layoutId="kb-rail-active"
+                      transition={{ duration: 0.14, ease: 'easeOut' }}
+                      className="absolute inset-0 rounded-lg bg-primary"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <Icon className="relative z-10 h-4.5 w-4.5 shrink-0" aria-hidden="true" />
+                  <span className="relative z-10 truncate">{label}</span>
+                </>
+              )}
             </NavLink>
           ))}
         </nav>
 
-        <div className="border-t border-border p-3 text-xs text-muted-foreground">
-          {t.roles[role]}
+        {/* Pinned profile role + explicit outlined Logout button */}
+        <div className="flex flex-col gap-2.5 border-t border-border p-3">
+          <div className="flex flex-col px-1">
+            <span className="text-xs font-bold text-foreground">{t.roles[role]}</span>
+            {user?.email && (
+              <span className="truncate text-[11px] text-muted-foreground">
+                {user.email}
+              </span>
+            )}
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={logoutGuard.requestSignOut}
+            className="w-full justify-center gap-2 border-border text-foreground hover:border-kb-due/60 hover:bg-kb-due-surface hover:text-kb-due"
+          >
+            <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{logoutLabel}</span>
+          </Button>
         </div>
       </aside>
 
       {/* Main content area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top slim header */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-border bg-[#0F5C46] px-3 text-white md:bg-background md:text-foreground">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-border bg-card/95 px-3 md:px-5">
           <div className="flex min-w-0 items-center gap-2">
-            <Store className="h-5 w-5 shrink-0 md:hidden" aria-hidden="true" />
-            <span className="truncate text-sm font-bold md:text-base">
+            <BrandLogoMark className="h-7 w-7 shrink-0 md:hidden" />
+            <span className="truncate text-sm font-bold text-foreground md:text-base">
               {shop?.name ?? t.shopPlaceholder}
             </span>
           </div>
@@ -108,7 +163,7 @@ export function PosShell() {
               type="button"
               onClick={toggleLocale}
               aria-label="Toggle language"
-              className="inline-flex h-10 min-w-10 items-center justify-center gap-1 rounded-md border border-white/25 bg-white/10 px-2.5 text-xs font-bold text-white hover:bg-white/20 md:border-border md:bg-secondary md:text-foreground md:hover:bg-accent"
+              className="inline-flex h-10 min-w-10 items-center justify-center gap-1 rounded-lg border border-border bg-secondary px-2.5 text-xs font-bold text-foreground transition-colors duration-[110ms] hover:border-primary/50 hover:text-primary active:scale-[0.97]"
             >
               <Languages className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{t.actions.switchLanguage}</span>
@@ -118,7 +173,7 @@ export function PosShell() {
               type="button"
               onClick={toggleTheme}
               aria-label={resolvedTheme === 'dark' ? t.actions.lightMode : t.actions.darkMode}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-white/25 bg-white/10 text-white hover:bg-white/20 md:border-border md:bg-secondary md:text-foreground md:hover:bg-accent"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-secondary text-foreground transition-colors duration-[110ms] hover:border-primary/50 hover:text-primary active:scale-[0.97]"
             >
               {resolvedTheme === 'dark' ? (
                 <Sun className="h-4 w-4" aria-hidden="true" />
@@ -129,15 +184,25 @@ export function PosShell() {
           </div>
         </header>
 
-        {/* Active route view */}
+        {/* Active route view with subtle <140ms transition (initial={false} for instant boot) */}
         <main className="flex-1 p-3 pb-20 md:p-5 md:pb-5">
-          <Outlet />
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={location.pathname}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.12, ease: 'easeOut' }}
+            >
+              <Outlet />
+            </motion.div>
+          </AnimatePresence>
         </main>
 
         {/* Mobile fixed bottom navigation (< md) */}
         <nav
           aria-label="Primary navigation"
-          className="fixed right-0 bottom-0 left-0 z-30 grid grid-cols-4 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
+          className="fixed right-0 bottom-0 left-0 z-30 grid grid-cols-4 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
         >
           {primaryItems.map(({ to, label, icon: Icon }) => (
             <NavLink
@@ -145,15 +210,27 @@ export function PosShell() {
               to={to}
               className={({ isActive }) =>
                 cn(
-                  'flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold transition-colors duration-[110ms]',
+                  'relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold transition-colors duration-[110ms]',
                   isActive
-                    ? 'border-t-2 border-primary bg-secondary text-primary'
-                    : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
+                    ? 'text-primary'
+                    : 'text-muted-foreground hover:text-foreground'
                 )
               }
             >
-              <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-              <span className="truncate">{label}</span>
+              {({ isActive }) => (
+                <>
+                  {isActive && (
+                    <motion.span
+                      layoutId="kb-bottom-active"
+                      transition={{ duration: 0.13, ease: 'easeOut' }}
+                      className="absolute top-0 right-3 left-3 h-0.5 rounded-b-full bg-primary"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{label}</span>
+                </>
+              )}
             </NavLink>
           ))}
 
@@ -161,7 +238,7 @@ export function PosShell() {
             type="button"
             onClick={() => setMoreOpen(true)}
             aria-expanded={moreOpen}
-            className="flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
+            className="flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold text-muted-foreground transition-colors duration-[110ms] hover:text-foreground"
           >
             <Menu className="h-5 w-5 shrink-0" aria-hidden="true" />
             <span>{t.nav.more}</span>
@@ -169,7 +246,7 @@ export function PosShell() {
         </nav>
       </div>
 
-      {/* Mobile "More" BottomSheet */}
+      {/* Mobile "More" BottomSheet with explicit Logout button */}
       <BottomSheet
         open={moreOpen}
         onOpenChange={setMoreOpen}
@@ -185,10 +262,10 @@ export function PosShell() {
               onClick={() => setMoreOpen(false)}
               className={({ isActive }) =>
                 cn(
-                  'flex min-h-12 items-center gap-3 rounded-md border px-3.5 text-sm font-semibold',
+                  'flex min-h-12 items-center gap-3 rounded-lg border px-3.5 text-sm font-semibold transition-colors duration-[110ms]',
                   isActive
                     ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border bg-background text-foreground hover:bg-secondary'
+                    : 'border-border bg-secondary/50 text-foreground hover:border-primary/40'
                 )
               }
             >
@@ -196,8 +273,32 @@ export function PosShell() {
               <span>{label}</span>
             </NavLink>
           ))}
+
+          <div className="mt-2 border-t border-border pt-3">
+            <div className="mb-2 flex items-center justify-between px-1 text-xs">
+              <span className="font-bold text-foreground">{t.roles[role]}</span>
+              {user?.email && (
+                <span className="max-w-[65%] truncate text-muted-foreground">
+                  {user.email}
+                </span>
+              )}
+            </div>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setMoreOpen(false);
+                logoutGuard.requestSignOut();
+              }}
+              className="w-full justify-center gap-2 border-border text-foreground hover:border-kb-due/60 hover:bg-kb-due-surface hover:text-kb-due"
+            >
+              <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{logoutLabel}</span>
+            </Button>
+          </div>
         </div>
       </BottomSheet>
+
+      <LogoutDialog guard={logoutGuard} />
     </div>
   );
 }
