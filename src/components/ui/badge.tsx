@@ -9,9 +9,9 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 
 const VARIANT_CLASSES: Record<BadgeVariant, string> = {
   default: 'bg-secondary text-secondary-foreground border border-border',
-  ok: 'bg-kb-ok-surface text-kb-ok border border-kb-ok/30',
-  warn: 'bg-kb-warn-surface text-kb-warn border border-kb-warn/30',
-  due: 'bg-kb-due-surface text-kb-due border border-kb-due/30',
+  ok: 'bg-kb-ok-surface text-kb-ok border border-kb-ok/35',
+  warn: 'bg-kb-warn-surface text-kb-warn border border-kb-warn/35',
+  due: 'bg-kb-due-surface text-kb-due border border-kb-due/35',
 };
 
 export function Badge({ className, variant = 'default', ...props }: BadgeProps) {

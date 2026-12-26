@@ -25,19 +25,19 @@ export function BottomSheet({
   return (
     <Drawer.Root open={open} onOpenChange={onOpenChange} swipeDirection="down">
       <Drawer.Portal>
-        <Drawer.Backdrop className="fixed inset-0 z-40 bg-black/45 opacity-[calc(1-var(--drawer-swipe-progress))] transition-opacity duration-[120ms] ease-out data-ending-style:opacity-0 data-starting-style:opacity-0 data-swiping:duration-0" />
+        <Drawer.Backdrop className="fixed inset-0 z-40 bg-black/65 opacity-[calc(1-var(--drawer-swipe-progress))] transition-opacity duration-[130ms] ease-out data-ending-style:opacity-0 data-starting-style:opacity-0 data-swiping:duration-0" />
         <Drawer.Viewport className="fixed inset-0 z-50 flex items-end justify-center">
           <Drawer.Popup
             className={cn(
-              'max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-xl border-t border-border bg-card text-card-foreground outline-none [transform:translateY(var(--drawer-swipe-movement-y))] transition-transform duration-[120ms] ease-out data-ending-style:[transform:translateY(100%)] data-starting-style:[transform:translateY(100%)] data-swiping:select-none',
+              'max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-2xl border-t border-border bg-card text-card-foreground outline-none [transform:translateY(var(--drawer-swipe-movement-y))] transition-transform duration-[130ms] ease-out data-ending-style:[transform:translateY(100%)] data-starting-style:[transform:translateY(100%)] data-swiping:select-none',
               className
             )}
           >
-            <div className="mx-auto mt-2.5 h-1.5 w-10 rounded-full bg-border" aria-hidden="true" />
+            <div className="mx-auto mt-2.5 h-1.5 w-11 rounded-full bg-primary/40" aria-hidden="true" />
             <Drawer.Content className="p-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
               <div className="mb-3 flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <Drawer.Title className="m-0 text-base font-bold leading-tight">
+                  <Drawer.Title className="m-0 text-base font-bold leading-tight text-foreground">
                     {title}
                   </Drawer.Title>
                   {description && (
@@ -48,7 +48,7 @@ export function BottomSheet({
                 </div>
                 <Drawer.Close
                   aria-label={closeLabel}
-                  className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground hover:bg-secondary"
+                  className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-foreground transition-colors duration-[110ms] hover:border-primary/50 hover:text-primary"
                 >
                   <X className="h-5 w-5" aria-hidden="true" />
                 </Drawer.Close>

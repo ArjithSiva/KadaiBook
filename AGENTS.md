@@ -10,12 +10,15 @@ Source of truth for product scope, data model, and architecture: `KADAIBOOK_PROJ
 - **Deferred Services:** Cloudinary (signed uploads), Upstash Redis (rate limiting), Bhashini (Tamil/English ASR), Gemini (`gemini-3.5-flash-lite` bill OCR draft), Groq (sales explanations), Resend (owner email summary — no custom domain yet).
 - **Hosting:** Cloudflare Workers Static Assets (`npm run build` → `dist/`, SPA fallback via `wrangler.jsonc` `assets.not_found_handling: "single-page-application"` — live at `https://kadaibook.sec24ci016.workers.dev`).
 
-## Locked Phase 0 Decisions
-- **Design direction:** **A. Counter-first** — green `#0F5C46`, white `#FFFFFF`, ink `#14201B`, mint `#EEF5F1`, turmeric `#F2B705` (main Pay button), red `#B8322A` (dues only).
-- **Typography:** `Inter` (Latin & crisp numerals) + `Noto Sans Tamil` (Tamil script), `display=swap`, strict `tabular-nums` on all `₹` amounts, quantities, and totals.
+## Locked Design & Platform Decisions
+- **Design direction:** **Saffron & Obsidian (dark-first)** — **zero green, blue, or teal anywhere** (including buttons, active states, focus rings, icons, charts, and `Online`/`Synced`/`Paid` indicators).
+  - **Dark mode (default):** canvas `#0C0C0B`, cards/sidebar `#171715`, elevated surfaces `#1E1D1A`, warm bronze hairline borders `#2E2B24`, warm cream text `#F5F3EE`, muted stone `#A8A295`, saffron amber primary `#F5A623` (`#111110` ink), Pay CTA `#FFB020` (`#111110` ink).
+  - **Matched Light mode:** warm parchment canvas `#FAF7F2`, white cards `#FFFFFF`, soft stone `#F1ECE3`, stone border `#DDD5C7`, charcoal ink `#1A1712`, burnt amber primary/ring `#9A5800` (WCAG AA `4.5:1+` on white/parchment), Pay CTA `#F5A623` (`#111110` ink).
+  - **Semantic statuses:** `Online`/`Synced`/`Paid` (warm amber dot + muted amber-stone pill), `Pending`/`Running low` (brighter gold/amber), `Offline`/`Void`/`Due`/`Error` (muted crimson-rust).
+- **Typography:** `Manrope` (Latin & crisp numerals) + `IBM Plex Mono` (bill codes, barcodes, SKUs) + `Noto Sans Tamil` (Tamil script), `display=swap`, strict `tabular-nums` on all `₹` amounts, quantities, and totals.
 - **Supabase region:** `ap-south-1` (Mumbai).
 - **GST fields:** Out of scope for Phase 1 (no GSTIN, HSN, or tax-split fields).
-- **Printer:** Browser `58 mm` CSS print view only for Phase 1.
+- **Printer:** Browser `58 mm` CSS print view only (strictly black-on-white thermal layout, untouched by dark mode).
 - **Email (Resend):** Deferred to Phase 3.
 
 ## Database & Security Guardrails (`KADAIBOOK_PROJECT.md` §4)
@@ -35,8 +38,8 @@ Source of truth for product scope, data model, and architecture: `KADAIBOOK_PROJ
 
 ## UI & Performance Guardrails
 - **Target:** Cheap Android phones; 3-item bill in **<15 seconds**.
-- **Motion budget:** Keep all POS/billing transitions **`<150ms`** (`100–120ms` for tap feedback and total updates). Wrap root in `<MotionConfig reducedMotion="user">`. **Never** add Lenis or scroll-jacking.
-- **Component discipline:** Verify Tailwind v4 + React 19 compatibility via `shadcn` / `context7` MCPs before adding registry items. Prefer `@base-ui/react`-backed components (`@coss`, `@base-ui/react/drawer`) to avoid duplicate headless runtimes. Keep `@react-bits` **out** of the POS app. Skip `@lucide-animated` in billing rows.
+- **Motion budget:** Keep all POS/billing transitions **under `150–200ms`** (`100–120ms` for tap feedback and total updates, `120–140ms` for route fades with `initial={false}` on first boot). Wrap root in `<MotionConfig reducedMotion="user">`. **Never** add Lenis or scroll-jacking.
+- **Component discipline:** Verify Tailwind v4 + React 19 compatibility via `shadcn` / `context7` MCPs before adding registry items. Prefer `@base-ui/react`-backed components (`@coss`, `@base-ui/react/drawer`) to avoid duplicate headless runtimes. Keep `@react-bits` **only** on `/login` (zero bytes in `/billing`). Skip `@lucide-animated` in repeating billing/product rows.
 - **Accessibility:** Touch targets ≥ 48 px, visible `:focus-visible` ring, WCAG 4.5:1+ contrast, never convey status by color alone, respect `prefers-reduced-motion`.
 - **Visual restraint:** No gradient washes, no glass effects, no identical shadowed cards, no emoji as icons (`lucide-react` only).
 - **Copy & i18n:** Shopkeeper-friendly labels ("Give credit", "Collect money", "Running low"). Route all UI text through `en` / `ta` translation files.

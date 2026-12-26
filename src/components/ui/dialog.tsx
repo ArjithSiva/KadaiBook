@@ -25,17 +25,17 @@ export function Dialog({
   return (
     <BaseDialog.Root open={open} onOpenChange={onOpenChange}>
       <BaseDialog.Portal>
-        <BaseDialog.Backdrop className="fixed inset-0 z-40 bg-black/45 transition-opacity duration-[120ms] ease-out data-ending-style:opacity-0 data-starting-style:opacity-0" />
+        <BaseDialog.Backdrop className="fixed inset-0 z-40 bg-black/65 transition-opacity duration-[130ms] ease-out data-ending-style:opacity-0 data-starting-style:opacity-0" />
         <BaseDialog.Viewport className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <BaseDialog.Popup
             className={cn(
-              'w-full max-w-md rounded-lg border border-border bg-card p-4 text-card-foreground outline-none transition-[transform,opacity] duration-[120ms] ease-out data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0',
+              'w-full max-w-md rounded-xl border border-border bg-card p-5 text-card-foreground outline-none transition-[transform,opacity] duration-[130ms] ease-out data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0',
               className
             )}
           >
             <div className="mb-3 flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <BaseDialog.Title className="m-0 text-base font-bold leading-tight">
+                <BaseDialog.Title className="m-0 text-base font-bold leading-tight text-foreground">
                   {title}
                 </BaseDialog.Title>
                 {description && (
@@ -46,7 +46,7 @@ export function Dialog({
               </div>
               <BaseDialog.Close
                 aria-label={closeLabel}
-                className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground hover:bg-secondary"
+                className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-foreground transition-colors duration-[110ms] hover:border-primary/50 hover:text-primary"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </BaseDialog.Close>

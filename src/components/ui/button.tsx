@@ -17,12 +17,18 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary: 'bg-primary text-primary-foreground hover:opacity-95 active:scale-[0.98]',
-  pay: 'bg-kb-pay text-kb-pay-foreground font-extrabold hover:opacity-95 active:scale-[0.98]',
-  secondary: 'bg-secondary text-secondary-foreground border border-border hover:opacity-95',
-  outline: 'bg-background text-foreground border border-border hover:bg-secondary',
-  ghost: 'bg-transparent text-foreground hover:bg-secondary',
-  due: 'bg-kb-due-surface text-kb-due border border-kb-due hover:opacity-95',
+  primary:
+    'bg-primary text-primary-foreground hover:brightness-105 active:scale-[0.97]',
+  pay:
+    'bg-kb-pay text-kb-pay-foreground font-extrabold hover:brightness-105 active:scale-[0.97]',
+  secondary:
+    'bg-secondary text-secondary-foreground border border-border hover:border-primary/40 active:scale-[0.97]',
+  outline:
+    'bg-transparent text-foreground border border-border hover:bg-secondary hover:border-primary/40 active:scale-[0.97]',
+  ghost:
+    'bg-transparent text-foreground hover:bg-secondary active:scale-[0.97]',
+  due:
+    'bg-kb-due-surface text-kb-due border border-kb-due/50 hover:border-kb-due active:scale-[0.97]',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -42,7 +48,7 @@ export function Button({
     <button
       type={type}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center gap-2 rounded-md font-semibold select-none transition-[transform,opacity,background-color] duration-[110ms] ease-out disabled:pointer-events-none disabled:opacity-50',
+        'inline-flex shrink-0 items-center justify-center gap-2 rounded-lg font-semibold select-none transition-[transform,opacity,background-color,border-color,filter] duration-[110ms] ease-out disabled:pointer-events-none disabled:opacity-45',
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],
         className

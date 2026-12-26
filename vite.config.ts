@@ -12,7 +12,6 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: [
         'favicon.svg',
-        'og-image.png',
         'icons/favicon-32.png',
         'icons/apple-touch-icon.png',
         'icons/icon-192.svg',
@@ -25,8 +24,8 @@ export default defineConfig({
         name: 'KadaiBook',
         short_name: 'KadaiBook',
         description: 'Fast offline billing, stock, and customer credit for small shops.',
-        theme_color: '#0F5C46',
-        background_color: '#FFFFFF',
+        theme_color: '#0C0C0B',
+        background_color: '#0C0C0B',
         display: 'standalone',
         start_url: '/billing',
         scope: '/',
@@ -65,6 +64,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globIgnores: ['og-image.png'],
         navigateFallback: '/index.html',
       },
     }),
