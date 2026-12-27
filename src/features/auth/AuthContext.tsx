@@ -90,7 +90,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (active) setLoading(false);
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === 'SIGNED_IN' && nextSession) {
+        // Keep loading=true until membership resolves so LoginPage/AuthGuard
+        // never briefly redirect to /setup (mobile-width un-shelled card).
+        setLoading(true);
+        setSession(nextSession);
+        void loadMembership(nextSession.user.id).finally(() => {
+          if (active) setLoading(false);
+        });
+        return;
+      }
       setSession(nextSession);
       void loadMembership(nextSession?.user.id ?? null);
     });

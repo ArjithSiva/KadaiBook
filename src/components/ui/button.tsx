@@ -22,7 +22,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
     'bg-primary text-primary-foreground shadow-sm hover:brightness-110 active:scale-[0.97]',
   pay:
-    'bg-kb-pay text-kb-pay-foreground font-extrabold shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_2px_8px_rgba(200,85,50,0.28)] hover:bg-kb-pay-hover active:scale-[0.97] disabled:bg-secondary disabled:text-muted-foreground disabled:border disabled:border-border disabled:shadow-none disabled:opacity-100',
+    'bg-kb-pay text-kb-pay-foreground font-extrabold shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_2px_8px_rgba(234,88,12,0.28)] hover:bg-kb-pay-hover active:scale-[0.97] disabled:bg-secondary disabled:text-muted-foreground disabled:border disabled:border-border disabled:shadow-none disabled:opacity-100',
   secondary:
     'bg-secondary text-secondary-foreground border border-border hover:border-primary/50 hover:bg-secondary/80 active:scale-[0.97]',
   outline:

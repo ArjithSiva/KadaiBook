@@ -83,14 +83,14 @@ export function App() {
                   >
                     <Route path="/" element={<Navigate to="/billing" replace />} />
                     <Route path="/billing" element={<BillingPage />} />
-                    <Route path="/products" element={<ProductsPage />} />
-                    <Route path="/customers" element={<CustomersPage />} />
-                    <Route path="/customers/:id" element={<CustomerLedgerPage />} />
-                    <Route path="/day-close" element={<DayClosePage />} />
-                    <Route path="/purchases" element={<PurchasesPage />} />
-                    <Route path="/reports" element={<ReportsPage />} />
-                    <Route path="/offers" element={<OfferDraftPage />} />
-                    <Route path="/settings" element={<SettingsPage />} />
+                    <Route path="/products" element={<Suspense fallback={<RouteFallback />}><ProductsPage /></Suspense>} />
+                    <Route path="/customers" element={<Suspense fallback={<RouteFallback />}><CustomersPage /></Suspense>} />
+                    <Route path="/customers/:id" element={<Suspense fallback={<RouteFallback />}><CustomerLedgerPage /></Suspense>} />
+                    <Route path="/day-close" element={<Suspense fallback={<RouteFallback />}><DayClosePage /></Suspense>} />
+                    <Route path="/purchases" element={<Suspense fallback={<RouteFallback />}><PurchasesPage /></Suspense>} />
+                    <Route path="/reports" element={<Suspense fallback={<RouteFallback />}><ReportsPage /></Suspense>} />
+                    <Route path="/offers" element={<Suspense fallback={<RouteFallback />}><OfferDraftPage /></Suspense>} />
+                    <Route path="/settings" element={<Suspense fallback={<RouteFallback />}><SettingsPage /></Suspense>} />
                   </Route>
 
                   {/* Protected 58 mm receipt print view (no POS nav bar) */}

@@ -4,7 +4,7 @@
   --font-sans: "Manrope", "Noto Sans Tamil", system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Concept 3 — Plum & Copper brand tokens (zero green, blue, teal, cyan, or emerald) */
+  /* Warm Neutral Charcoal / Ivory + Orange, Amber, Copper & Coral (zero green, blue, teal, cyan, or emerald) */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -59,69 +59,69 @@
 :root {
   color-scheme: light dark;
 
-  /* Raw Concept 3 — Plum & Copper LIGHT values (default) */
-  --kb-bg-light: #faf6f4;
+  /* LIGHT mode (default): crisp warm ivory + espresso rail + vibrant orange */
+  --kb-bg-light: #fbf8f4;
   --kb-card-light: #ffffff;
-  --kb-surface-alt-light: #f2ece9;
-  --kb-border-light: #e2d7d3;
-  --kb-fg-light: #26121d;
-  --kb-muted-fg-light: #66555e;
-  --kb-primary-light: #6e233f;
+  --kb-surface-alt-light: #f2ece4;
+  --kb-border-light: #dfd5c8;
+  --kb-fg-light: #1e1b18;
+  --kb-muted-fg-light: #635a50;
+  --kb-primary-light: #c2410c;
   --kb-primary-fg-light: #ffffff;
-  --kb-pay-light: #c85532;
-  --kb-pay-hover-light: #b04626;
+  --kb-pay-light: #c2410c;
+  --kb-pay-hover-light: #9a3412;
   --kb-pay-fg-light: #ffffff;
-  --kb-ok-light: #9b4a26;
-  --kb-ok-dot-light: #c4683e;
-  --kb-ok-surface-light: #f7ece5;
-  --kb-warn-light: #8f5300;
-  --kb-warn-surface-light: #fcf0dc;
-  --kb-gold-light: #945c00;
-  --kb-gold-surface-light: #fbf1dc;
-  --kb-bronze-light: #7c4728;
-  --kb-bronze-surface-light: #f5ebe4;
-  --kb-due-light: #a62336;
-  --kb-due-surface-light: #fceaed;
+  --kb-ok-light: #9a5b25;
+  --kb-ok-dot-light: #d97706;
+  --kb-ok-surface-light: #f7ece1;
+  --kb-warn-light: #b45309;
+  --kb-warn-surface-light: #fef3c7;
+  --kb-gold-light: #b45309;
+  --kb-gold-surface-light: #fef3c7;
+  --kb-bronze-light: #9a5b25;
+  --kb-bronze-surface-light: #f7ece1;
+  --kb-due-light: #b91c1c;
+  --kb-due-surface-light: #fee2e2;
 
-  --kb-rail-light: #2d1120;
-  --kb-rail-fg-light: #efe5e9;
-  --kb-rail-muted-light: #bfa8b2;
-  --kb-rail-border-light: #421d31;
-  --kb-rail-active-light: #b84758;
+  --kb-rail-light: #1c1917;
+  --kb-rail-fg-light: #f2ece6;
+  --kb-rail-muted-light: #aba299;
+  --kb-rail-border-light: #2e2926;
+  --kb-rail-active-light: #ea580c;
   --kb-rail-active-fg-light: #ffffff;
-  --kb-rail-logout-border-light: #5e3046;
+  --kb-rail-logout-border-light: #44403c;
 
-  /* Raw matched Warm Plum DARK values (distinct elevated surfaces) */
-  --kb-bg-dark: #12090f;
-  --kb-card-dark: #1f131b;
-  --kb-surface-alt-dark: #2c1d27;
-  --kb-border-dark: #46303e;
-  --kb-fg-dark: #f8f1f4;
-  --kb-muted-fg-dark: #c2aab6;
-  --kb-primary-dark: #e27d8c;
-  --kb-primary-fg-dark: #1a0c14;
-  --kb-pay-dark: #c85532;
-  --kb-pay-hover-dark: #b04626;
-  --kb-pay-fg-dark: #ffffff;
-  --kb-ok-dark: #e49972;
-  --kb-ok-dot-dark: #e49972;
-  --kb-ok-surface-dark: #2f1b15;
-  --kb-warn-dark: #f2c474;
-  --kb-warn-surface-dark: #302313;
-  --kb-gold-dark: #f0be67;
-  --kb-gold-surface-dark: #2e2212;
-  --kb-bronze-dark: #d9a07b;
-  --kb-bronze-surface-dark: #2c1d16;
-  --kb-due-dark: #f0808f;
-  --kb-due-surface-dark: #33161e;
+  /* DARK mode: neutral warm charcoal (zero maroon/wine tint) + orange, amber, copper, coral */
+  --kb-bg-dark: #111110;
+  --kb-card-dark: #1b1a18;
+  --kb-surface-alt-dark: #262421;
+  --kb-border-dark: #3b3732;
+  --kb-fg-dark: #f7f4f0;
+  --kb-muted-fg-dark: #b5ada3;
+  --kb-primary-dark: #fb923c;
+  --kb-primary-fg-dark: #111110;
+  --kb-pay-dark: #f97316;
+  --kb-pay-hover-dark: #fb923c;
+  --kb-pay-fg-dark: #111110;
+  --kb-ok-dark: #e0a36e;
+  --kb-ok-dot-dark: #f59e0b;
+  --kb-ok-surface-dark: #2b2017;
+  --kb-warn-dark: #fbbf24;
+  --kb-warn-surface-dark: #2d2310;
+  --kb-gold-dark: #fbbf24;
+  --kb-gold-surface-dark: #2d2310;
+  --kb-bronze-dark: #e0a36e;
+  --kb-bronze-surface-dark: #2b2017;
+  --kb-due-dark: #f87171;
+  --kb-due-surface-dark: #2e1515;
 
-  --kb-rail-dark: #0e060b;
-  --kb-rail-fg-dark: #f8f1f4;
-  --kb-rail-muted-dark: #c2aab6;
-  --kb-rail-border-dark: #35202d;
-  --kb-rail-active-dark: #b84758;
-  --kb-rail-active-fg-dark: #ffffff;
-  --kb-rail-logout-border-dark: #5e3046;
+  --kb-rail-dark: #141312;
+  --kb-rail-fg-dark: #f7f4f0;
+  --kb-rail-muted-dark: #b5ada3;
+  --kb-rail-border-dark: #2b2824;
+  --kb-rail-active-dark: #f97316;
+  --kb-rail-active-fg-dark: #111110;
+  --kb-rail-logout-border-dark: #44403c;
 
   /* Semantic tokens (light default) */
   --background: var(--kb-bg-light);
@@ -176,7 +176,8 @@
   color-scheme: light;
 }
 
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+:root.dark {
   color-scheme: dark;
   --background: var(--kb-bg-dark);
   --foreground: var(--kb-fg-dark);
@@ -193,7 +194,7 @@
   --accent: var(--kb-surface-alt-dark);
   --accent-foreground: var(--kb-fg-dark);
   --destructive: var(--kb-due-dark);
-  --destructive-foreground: #12090f;
+  --destructive-foreground: #111110;
   --border: var(--kb-border-dark);
   --input: var(--kb-border-dark);
   --ring: var(--kb-primary-dark);
@@ -239,7 +240,7 @@
     --accent: var(--kb-surface-alt-dark);
     --accent-foreground: var(--kb-fg-dark);
     --destructive: var(--kb-due-dark);
-    --destructive-foreground: #12090f;
+    --destructive-foreground: #111110;
     --border: var(--kb-border-dark);
     --input: var(--kb-border-dark);
     --ring: var(--kb-primary-dark);
@@ -339,7 +340,7 @@
     font-size: 1rem;
   }
 
-  /* Theme Chrome password manager & autofill to Plum & Copper */
+  /* Theme Chrome password manager & autofill to Warm Neutral & Orange */
   input:-webkit-autofill,
   input:-webkit-autofill:hover,
   input:-webkit-autofill:focus,

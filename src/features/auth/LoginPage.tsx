@@ -34,7 +34,7 @@ function BrandMark({ className = 'h-8 w-8' }: { className?: string }) {
       className={className}
       aria-hidden="true"
     >
-      <rect width="64" height="64" rx="14" fill="#2D1120" />
+      <rect width="64" height="64" rx="14" fill="#1C1917" />
       <rect
         x="2"
         y="2"
@@ -42,13 +42,13 @@ function BrandMark({ className = 'h-8 w-8' }: { className?: string }) {
         height="60"
         rx="12"
         fill="none"
-        stroke="#421D31"
+        stroke="#3B3732"
         strokeWidth="2.5"
       />
-      <rect x="14" y="12" width="36" height="40" rx="6" fill="#FFFFFF" />
-      <rect x="20" y="20" width="24" height="5" rx="2.5" fill="#6E233F" />
-      <rect x="20" y="29" width="18" height="4" rx="2" fill="#BFA8B2" />
-      <rect x="20" y="38" width="24" height="8" rx="3" fill="#B85234" />
+      <rect x="14" y="12" width="36" height="40" rx="6" fill="#FBF8F4" />
+      <rect x="20" y="20" width="24" height="5" rx="2.5" fill="#C2410C" />
+      <rect x="20" y="29" width="18" height="4" rx="2" fill="#B5ADA3" />
+      <rect x="20" y="38" width="24" height="8" rx="3" fill="#F59E0B" />
     </svg>
   );
 }
@@ -144,22 +144,22 @@ export function LoginPage() {
     {
       icon: WifiOff,
       label: t.screens.login.featureOffline,
-      accent: 'bg-[#3C2217] text-[#E49972] border-[#663A26]',
+      accent: 'bg-[#2E1D12] text-[#FB923C] border-[#5C3418]',
     },
     {
       icon: Languages,
       label: t.screens.login.featureBilingual,
-      accent: 'bg-[#3D1D2C] text-[#E27D8C] border-[#683049]',
+      accent: 'bg-[#2D2310] text-[#FBBF24] border-[#5A441A]',
     },
     {
       icon: Printer,
       label: t.screens.login.featureUpiPrint,
-      accent: 'bg-[#392914] text-[#F0BE67] border-[#5E431E]',
+      accent: 'bg-[#2B2017] text-[#E0A36E] border-[#563C27]',
     },
     {
       icon: BookOpen,
       label: t.screens.login.featureCreditPublic,
-      accent: 'bg-[#362218] text-[#D9A07B] border-[#5C3A28]',
+      accent: 'bg-[#2E1515] text-[#F87171] border-[#5E2626]',
     },
   ];
 
@@ -167,27 +167,33 @@ export function LoginPage() {
 
   return (
     <div className="grid min-h-dvh bg-background text-foreground lg:grid-cols-2">
-      {/* Left panel: Desktop/tablet Plum & Copper brand showcase */}
-      <aside className="relative hidden overflow-hidden border-r border-[#421D31] bg-[#2D1120] text-[#EFE5E9] lg:flex lg:flex-col lg:justify-between lg:p-10 xl:p-14">
+      {/* Left panel: Desktop/tablet Warm Charcoal + Orange brand showcase */}
+      <aside className="relative hidden overflow-hidden border-r border-[#2E2926] bg-[#1C1917] text-[#F2ECE6] lg:flex lg:flex-col lg:justify-between lg:p-10 xl:p-14">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-35"
+          className="pointer-events-none absolute inset-0 opacity-25"
           style={{
             backgroundImage:
-              'linear-gradient(to right, rgba(191,168,178,0.22) 1px, transparent 1px), linear-gradient(to bottom, rgba(191,168,178,0.22) 1px, transparent 1px)',
+              'linear-gradient(to right, rgba(181,173,163,0.18) 1px, transparent 1px), linear-gradient(to bottom, rgba(181,173,163,0.18) 1px, transparent 1px)',
             backgroundSize: '44px 44px',
           }}
         />
         <motion.div
           aria-hidden="true"
-          animate={{ opacity: [0.18, 0.28, 0.18], scale: [1, 1.05, 1] }}
+          animate={{ opacity: [0.16, 0.26, 0.16], scale: [1, 1.05, 1] }}
           transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
-          className="pointer-events-none absolute -top-28 -right-24 h-88 w-88 rounded-full bg-[#B84758]/30 blur-3xl"
+          className="pointer-events-none absolute -top-28 -right-24 h-88 w-88 rounded-full bg-[#F97316]/28 blur-3xl"
+        />
+        <motion.div
+          aria-hidden="true"
+          animate={{ opacity: [0.1, 0.18, 0.1] }}
+          transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
+          className="pointer-events-none absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-[#F59E0B]/20 blur-3xl"
         />
 
         <div className="relative z-10 flex items-center gap-3">
           <BrandMark className="h-10 w-10 shrink-0" />
-          <span className="text-2xl font-extrabold tracking-tight text-[#EFE5E9]">
+          <span className="text-2xl font-extrabold tracking-tight text-[#F7F4F0]">
             {t.appName}
           </span>
         </div>
@@ -199,29 +205,29 @@ export function LoginPage() {
           className="relative z-10 my-10 flex max-w-lg flex-col gap-8"
         >
           <div>
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#5A2940] bg-[#3A172A]/85 px-3 py-1 text-[11px] font-bold tracking-wide text-[#E49972] uppercase">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#E49972]" aria-hidden="true" />
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#44403C] bg-[#262421]/90 px-3 py-1 text-[11px] font-bold tracking-wide text-[#FB923C] uppercase">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#F97316]" aria-hidden="true" />
               <span>{t.appName}</span>
             </div>
-            <h1 className="m-0 text-4xl font-extrabold leading-[1.12] tracking-tight text-[#F8F1F4] xl:text-[2.75rem]">
+            <h1 className="m-0 text-4xl font-extrabold leading-[1.12] tracking-tight text-[#F7F4F0] xl:text-[2.75rem]">
               {t.screens.login.heroTagline}
             </h1>
-            <p className="m-0 mt-4 max-w-md text-base leading-relaxed text-[#C9B3BE]">
+            <p className="m-0 mt-4 max-w-md text-base leading-relaxed text-[#B5ADA3]">
               {t.screens.login.heroSubtitle}
             </p>
           </div>
 
           <div className="flex items-center gap-2" aria-hidden="true">
-            <span className="h-1 w-14 rounded-full bg-[#C85532]" />
-            <span className="h-1 w-5 rounded-full bg-[#B84758]" />
-            <span className="h-1 w-2 rounded-full bg-[#F0BE67]" />
+            <span className="h-1 w-14 rounded-full bg-[#F97316]" />
+            <span className="h-1 w-5 rounded-full bg-[#F59E0B]" />
+            <span className="h-1 w-2 rounded-full bg-[#E0A36E]" />
           </div>
 
           <ul className="m-0 grid list-none grid-cols-2 gap-3.5 p-0">
             {features.map(({ icon: Icon, label, accent }) => (
               <li
                 key={label}
-                className="flex flex-col gap-3 rounded-xl border border-[#4D2439] bg-[#361626]/90 p-4 text-[#F8F1F4] shadow-[0_6px_18px_rgba(10,3,7,0.3)]"
+                className="flex flex-col gap-3 rounded-xl border border-[#3B3732] bg-[#24211E]/90 p-4 text-[#F7F4F0] shadow-[0_6px_18px_rgba(0,0,0,0.3)]"
               >
                 <span
                   className={`inline-flex h-10 w-10 items-center justify-center rounded-lg border ${accent}`}
@@ -235,7 +241,7 @@ export function LoginPage() {
           </ul>
         </motion.div>
 
-        <div className="relative z-10 text-xs text-[#BFA8B2]">
+        <div className="relative z-10 text-xs text-[#ABA299]">
           {t.screens.login.footer}
         </div>
       </aside>

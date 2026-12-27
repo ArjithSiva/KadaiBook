@@ -117,7 +117,7 @@ export function SalesInsightsPanel() {
             {locale === 'ta' ? 'விற்பனை ஏன் குறைந்தது / உயர்ந்தது? (AI)' : 'Why did sales drop? (SQL + Groq)'}
           </h2>
         </div>
-        <Button size="sm" onClick={() => void handleAnalyze()} disabled={loading}>
+        <Button variant="pay" size="sm" onClick={() => void handleAnalyze()} disabled={loading}>
           {loading
             ? locale === 'ta'
               ? 'ஆய்வு செய்கிறது...'
@@ -176,7 +176,12 @@ export function SalesInsightsPanel() {
       )}
 
       {comparison && (
-        <div className="grid gap-4 md:grid-cols-2">
+        <motion.div
+          initial={{ opacity: 0, y: 10, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+          className="grid gap-4 md:grid-cols-2"
+        >
           {/* Lightweight horizontal grouped bar chart (stacked above on 360px phones) */}
           <div className="flex flex-col gap-2.5 rounded-md border border-border bg-background p-3">
             <div className="flex items-center justify-between text-xs">
@@ -186,7 +191,7 @@ export function SalesInsightsPanel() {
               </span>
               <span
                 className={`font-bold tabular-nums ${
-                  comparison.delta_paise >= 0 ? 'text-kb-ok' : 'text-kb-due'
+                  comparison.delta_paise >= 0 ? 'text-kb-gold' : 'text-kb-due'
                 }`}
               >
                 {comparison.delta_paise >= 0 ? '+' : ''}
@@ -216,7 +221,7 @@ export function SalesInsightsPanel() {
                         </span>
                         <span
                           className={`shrink-0 font-bold tabular-nums ${
-                            isGain ? 'text-kb-ok' : 'text-kb-due'
+                            isGain ? 'text-kb-gold' : 'text-kb-due'
                           }`}
                         >
                           {isGain ? '+' : ''}
@@ -228,15 +233,15 @@ export function SalesInsightsPanel() {
                           <motion.div
                             initial={{ width: 0 }}
                             animate={{ width: `${widths.aPct}%` }}
-                            transition={{ duration: 0.18, delay: idx * 0.025, ease: 'easeOut' }}
-                            className="h-full bg-muted-foreground/50"
+                            transition={{ duration: 0.24, delay: idx * 0.03, ease: 'easeOut' }}
+                            className="h-full bg-muted-foreground/45"
                           />
                         </div>
                         <div className="h-2 w-full overflow-hidden rounded-sm bg-secondary">
                           <motion.div
                             initial={{ width: 0 }}
                             animate={{ width: `${widths.bPct}%` }}
-                            transition={{ duration: 0.18, delay: idx * 0.025 + 0.03, ease: 'easeOut' }}
+                            transition={{ duration: 0.28, delay: idx * 0.03 + 0.04, ease: 'easeOut' }}
                             className={`h-full ${isGain ? 'bg-primary' : 'bg-kb-due'}`}
                           />
                         </div>
@@ -249,7 +254,12 @@ export function SalesInsightsPanel() {
           </div>
 
           {/* Groq explanation */}
-          <div className="flex flex-col gap-2 rounded-md border border-border bg-secondary/40 p-3 text-sm">
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.26, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
+            className="flex flex-col gap-2 rounded-md border border-border bg-secondary/40 p-3 text-sm"
+          >
             <div className="text-xs font-bold uppercase text-muted-foreground">
               {locale === 'ta' ? 'AI விளக்கம் (SQL எண்களிலிருந்து)' : 'AI explanation (from exact SQL data)'}
             </div>
@@ -270,8 +280,8 @@ export function SalesInsightsPanel() {
                 . Configure <code>GROQ_API_KEY</code> to generate a plain-language explanation.
               </p>
             )}
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
     </section>
   );

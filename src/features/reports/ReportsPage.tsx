@@ -40,6 +40,31 @@ function shiftIsoDay(isoDate: string, delta: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
+const REPORT_GRID_VARIANTS = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.05,
+    },
+  },
+  exit: {
+    opacity: 0,
+    y: -6,
+    transition: { duration: 0.14, ease: 'easeIn' as const },
+  },
+};
+
+const REPORT_CARD_VARIANTS = {
+  hidden: { opacity: 0, y: 16, scale: 0.96 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1] as const },
+  },
+};
+
 export function ReportsPage() {
   const { membership, isOwner, shop } = useAuth();
   const { t, locale } = useI18n();
@@ -319,18 +344,21 @@ export function ReportsPage() {
           {locale === 'ta' ? 'அறிக்கை கணக்கிடப்படுகிறது...' : 'Calculating report...'}
         </p>
       ) : report ? (
-        <AnimatePresence mode="wait" initial={false}>
+        <AnimatePresence mode="wait">
         <motion.div
-          key={`${preset}:${fromDate}:${toDate}`}
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -4 }}
-          transition={{ duration: 0.16, ease: 'easeOut' }}
+          key={`${preset}-${fromDate}-${toDate}`}
+          variants={REPORT_GRID_VARIANTS}
+          initial="hidden"
+          animate="visible"
+          exit="exit"
           className="flex flex-col gap-4"
         >
-          {/* KPI cards */}
+          {/* KPI cards with distinct warm accent top strips & staggered popup choreography */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <section className="rounded-lg border border-border bg-card p-3.5">
+            <motion.section
+              variants={REPORT_CARD_VARIANTS}
+              className="rounded-lg border border-border border-t-2 border-t-primary bg-card p-3.5 shadow-sm"
+            >
               <div className="text-xs font-semibold uppercase text-muted-foreground">
                 {locale === 'ta' ? 'நிகர விற்பனை' : 'Net sales'}
               </div>
@@ -341,15 +369,18 @@ export function ReportsPage() {
               <div className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
                 {locale === 'ta' ? 'மொத்தம்' : 'Gross'}: {formatPaise(report.gross_sales_paise)}
               </div>
-            </section>
+            </motion.section>
 
-            <section className="rounded-lg border border-border bg-card p-3.5">
+            <motion.section
+              variants={REPORT_CARD_VARIANTS}
+              className="rounded-lg border border-border border-t-2 border-t-kb-bronze bg-card p-3.5 shadow-sm"
+            >
               <div className="text-xs font-semibold uppercase text-muted-foreground">
                 {locale === 'ta' ? 'பில்கள்' : 'Bills'}
               </div>
               <SlidingTotal
                 value={String(report.bill_count)}
-                className="mt-1 block text-2xl font-extrabold tabular-nums"
+                className="mt-1 block text-2xl font-extrabold text-foreground tabular-nums"
               />
               <div className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
                 {report.void_bill_count > 0
@@ -358,36 +389,42 @@ export function ReportsPage() {
                     ? 'ரத்து இல்லை'
                     : 'No voids'}
               </div>
-            </section>
+            </motion.section>
 
-            <section className="rounded-lg border border-border bg-card p-3.5">
+            <motion.section
+              variants={REPORT_CARD_VARIANTS}
+              className="rounded-lg border border-border border-t-2 border-t-kb-due/75 bg-card p-3.5 shadow-sm"
+            >
               <div className="text-xs font-semibold uppercase text-muted-foreground">
                 {locale === 'ta' ? 'தள்ளுபடி' : 'Discounts'}
               </div>
               <SlidingTotal
                 value={formatPaise(report.discounts_paise)}
-                className="mt-1 block text-2xl font-extrabold tabular-nums"
+                className="mt-1 block text-2xl font-extrabold text-kb-bronze tabular-nums"
               />
               <div className="mt-0.5 text-[11px] text-muted-foreground">
                 {locale === 'ta' ? 'பில் தள்ளுபடி மொத்தம்' : 'Bill-level discounts'}
               </div>
-            </section>
+            </motion.section>
 
-            <section className="rounded-lg border border-border bg-card p-3.5">
+            <motion.section
+              variants={REPORT_CARD_VARIANTS}
+              className="rounded-lg border border-border border-t-2 border-t-kb-gold bg-card p-3.5 shadow-sm"
+            >
               <div className="text-xs font-semibold uppercase text-muted-foreground">
                 {locale === 'ta' ? 'மதிப்பிடப்பட்ட லாபம்' : 'Est. profit'}
               </div>
               <SlidingTotal
                 value={formatPaise(report.estimated_profit.profit_paise)}
                 className={`mt-1 block text-2xl font-extrabold tabular-nums ${
-                  report.estimated_profit.profit_paise >= 0 ? 'text-kb-ok' : 'text-kb-due'
+                  report.estimated_profit.profit_paise >= 0 ? 'text-kb-gold' : 'text-kb-due'
                 }`}
               />
               <div className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
                 {locale === 'ta' ? 'அடக்க விலை' : 'Cost'}:{' '}
                 {formatPaise(report.estimated_profit.total_cost_paise)}
               </div>
-            </section>
+            </motion.section>
           </div>
 
           {/* Missing cost price warning */}
@@ -408,40 +445,49 @@ export function ReportsPage() {
           )}
 
           {/* Payment mode breakdown */}
-          <section className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-secondary/40 p-3">
+          <motion.section
+            variants={REPORT_CARD_VARIANTS}
+            className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-secondary/45 p-3 shadow-sm"
+          >
             <div className="flex flex-col gap-0.5">
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-kb-gold">
                 <Banknote className="h-3.5 w-3.5" aria-hidden="true" />
                 {locale === 'ta' ? 'ரொக்கம்' : 'Cash'}
               </span>
-              <span className="text-base font-extrabold tabular-nums">
-                {formatPaise(report.payment_breakdown.cash_paise)}
-              </span>
+              <SlidingTotal
+                value={formatPaise(report.payment_breakdown.cash_paise)}
+                className="text-base font-extrabold tabular-nums"
+              />
             </div>
             <div className="flex flex-col gap-0.5">
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
                 <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
                 UPI
               </span>
-              <span className="text-base font-extrabold tabular-nums">
-                {formatPaise(report.payment_breakdown.upi_paise)}
-              </span>
+              <SlidingTotal
+                value={formatPaise(report.payment_breakdown.upi_paise)}
+                className="text-base font-extrabold tabular-nums"
+              />
             </div>
             <div className="flex flex-col gap-0.5">
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-kb-due">
                 <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
                 {locale === 'ta' ? 'கடன்' : 'Credit'}
               </span>
-              <span className="text-base font-extrabold text-kb-due tabular-nums">
-                {formatPaise(report.payment_breakdown.credit_paise)}
-              </span>
+              <SlidingTotal
+                value={formatPaise(report.payment_breakdown.credit_paise)}
+                className="text-base font-extrabold text-kb-due tabular-nums"
+              />
             </div>
-          </section>
+          </motion.section>
 
           {/* Top & Slow Items */}
           <div className="grid gap-4 md:grid-cols-2">
             {/* Top items */}
-            <section className="overflow-hidden rounded-lg border border-border bg-card">
+            <motion.section
+              variants={REPORT_CARD_VARIANTS}
+              className="overflow-hidden rounded-lg border border-border bg-card shadow-sm"
+            >
               <div className="flex items-center gap-2 border-b border-border bg-secondary/40 px-3.5 py-2.5 text-sm font-bold">
                 <TrendingUp className="h-4 w-4 text-kb-ok" aria-hidden="true" />
                 <span>{locale === 'ta' ? 'அதிகம் விற்ற பொருட்கள்' : 'Top items'}</span>
@@ -485,10 +531,13 @@ export function ReportsPage() {
                   </tbody>
                 </table>
               )}
-            </section>
+            </motion.section>
 
             {/* Slow items */}
-            <section className="overflow-hidden rounded-lg border border-border bg-card">
+            <motion.section
+              variants={REPORT_CARD_VARIANTS}
+              className="overflow-hidden rounded-lg border border-border bg-card shadow-sm"
+            >
               <div className="flex items-center gap-2 border-b border-border bg-secondary/40 px-3.5 py-2.5 text-sm font-bold">
                 <TrendingDown className="h-4 w-4 text-kb-warn" aria-hidden="true" />
                 <span>{locale === 'ta' ? 'மெதுவாக விற்ற பொருட்கள்' : 'Slow items'}</span>
@@ -523,12 +572,14 @@ export function ReportsPage() {
                   </tbody>
                 </table>
               )}
-            </section>
+            </motion.section>
           </div>
 
-          <Suspense fallback={null}>
-            <SalesInsightsPanel />
-          </Suspense>
+          <motion.div variants={REPORT_CARD_VARIANTS}>
+            <Suspense fallback={null}>
+              <SalesInsightsPanel />
+            </Suspense>
+          </motion.div>
         </motion.div>
         </AnimatePresence>
       ) : null}

@@ -51,6 +51,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const root = document.documentElement;
+    root.classList.toggle('dark', resolvedTheme === 'dark');
     if (theme === 'system') {
       root.removeAttribute('data-theme');
       root.style.colorScheme = 'light dark';
@@ -59,7 +60,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       root.style.colorScheme = theme;
     }
     window.localStorage.setItem(STORAGE_KEY, theme);
-  }, [theme]);
+  }, [theme, resolvedTheme]);
 
   const setTheme = useCallback((next: ThemePreference) => {
     setThemeState(next);

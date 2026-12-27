@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
-import { Loader2 } from 'lucide-react';
 import { useAuth } from './AuthContext';
+import { PosShellSkeleton } from '@/components/PosShellSkeleton';
 
 export function AuthGuard({ children }: { children: ReactNode }) {
   const { loading, user, membership, configured } = useAuth();
@@ -21,11 +21,7 @@ export function AuthGuard({ children }: { children: ReactNode }) {
   }
 
   if (loading) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center bg-background text-foreground">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" aria-label="Loading" />
-      </div>
-    );
+    return <PosShellSkeleton />;
   }
 
   if (!user) {
