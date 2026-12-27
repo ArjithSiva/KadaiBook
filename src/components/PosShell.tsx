@@ -12,7 +12,6 @@ import {
   Moon,
   Package,
   Settings,
-  Share,
   Sparkles,
   Sun,
   Truck,
@@ -23,10 +22,10 @@ import { useTheme } from '@/lib/theme';
 import { useAuth } from '@/features/auth/AuthContext';
 import { LogoutDialog, useSignOutWithGuard } from '@/features/auth/useSignOutWithGuard';
 import { usePwaInstall } from '@/features/pwa/usePwaInstall';
+import { PwaInstallGuideDialog } from '@/components/PwaInstallGuideDialog';
 import { SyncStatusPill } from '@/components/SyncStatusPill';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
-import { Dialog } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 
 interface NavItem {
@@ -283,13 +282,15 @@ export function PosShell() {
             </NavLink>
           ))}
 
-          {!pwa.isInstalled && (pwa.canPromptInstall || pwa.isIosSafari) && (
+          {!pwa.isInstalled && (
             <Button
               variant="secondary"
               onClick={() => {
                 setMoreOpen(false);
                 if (pwa.canPromptInstall) {
-                  void pwa.promptInstall();
+                  void pwa.promptInstall().then((outcome) => {
+                    if (outcome === 'unavailable') setIosGuideOpen(true);
+                  });
                 } else {
                   setIosGuideOpen(true);
                 }
@@ -326,22 +327,11 @@ export function PosShell() {
       </BottomSheet>
 
       <LogoutDialog guard={logoutGuard} />
-      <Dialog
+      <PwaInstallGuideDialog
         open={iosGuideOpen}
         onOpenChange={setIosGuideOpen}
-        title={t.pwa.iosGuideTitle}
-        description={t.pwa.iosGuideDescription}
-      >
-        <ol className="m-0 flex list-decimal flex-col gap-2 pl-5 text-sm text-foreground">
-          <li>
-            {t.pwa.iosStep1Before}
-            <Share className="inline h-4 w-4 text-primary" aria-hidden="true" />
-            {t.pwa.iosStep1After}
-          </li>
-          <li>{t.pwa.iosStep2}</li>
-          <li>{t.pwa.iosStep3}</li>
-        </ol>
-      </Dialog>
+        pwa={pwa}
+      />
     </div>
   );
 }

@@ -28,7 +28,7 @@ interface AuthContextValue {
   shop: ShopRow | null;
   isOwner: boolean;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string) => Promise<void>;
+  signUp: (email: string, password: string) => Promise<{ session: Session | null; user: User | null }>;
   signOut: () => Promise<void>;
   refreshShop: () => Promise<void>;
 }
@@ -112,11 +112,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signUp = useCallback(async (email: string, password: string) => {
     const supabase = getSupabaseClient();
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
     });
     if (error) throw error;
+    if (data.session) {
+      setSession(data.session);
+    }
+    return { session: data.session ?? null, user: data.user ?? null };
   }, []);
 
   const signOut = useCallback(async () => {

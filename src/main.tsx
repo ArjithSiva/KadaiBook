@@ -1,7 +1,10 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { bindGlobalPwaInstallListeners } from './features/pwa/usePwaInstall';
 import './index.css';
 import { App } from './App';
+
+bindGlobalPwaInstallListeners();
 
 // Lightweight mobile pinch-zoom guard (never blocks single-finger scrolling or print views).
 if (typeof document !== 'undefined') {

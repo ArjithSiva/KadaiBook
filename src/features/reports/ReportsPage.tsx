@@ -1,9 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { PullToRefresh } from '@/components/PullToRefresh';
+import { SlidingTotal } from '@/components/SlidingTotal';
 import {
   AlertTriangle,
   Banknote,
   Calendar,
+  ChevronLeft,
+  ChevronRight,
   Mail,
   QrCode,
   Shield,
@@ -30,6 +34,12 @@ const SalesInsightsPanel = lazy(() =>
   }))
 );
 
+function shiftIsoDay(isoDate: string, delta: number): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1, (d ?? 1) + delta));
+  return dt.toISOString().slice(0, 10);
+}
+
 export function ReportsPage() {
   const { membership, isOwner, shop } = useAuth();
   const { t, locale } = useI18n();
@@ -55,6 +65,12 @@ export function ReportsPage() {
     setPreset(next);
     setFromDate(range.from);
     setToDate(range.to);
+  };
+
+  const stepDates = (deltaDays: number) => {
+    setPreset('custom');
+    setFromDate((prev) => shiftIsoDay(prev, deltaDays));
+    setToDate((prev) => shiftIsoDay(prev, deltaDays));
   };
 
   const loadReport = useCallback(async () => {
@@ -208,32 +224,58 @@ export function ReportsPage() {
         </div>
       )}
 
-      {/* Quick date presets */}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          size="sm"
-          variant={preset === 'today' ? 'primary' : 'outline'}
-          onClick={() => applyPreset('today')}
+      {/* Recessed segmented date presets + Plum & Copper date selector */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div
+          role="tablist"
+          aria-label={locale === 'ta' ? 'அறிக்கை காலம்' : 'Report range'}
+          className="inline-flex w-full rounded-xl border border-border bg-secondary/80 p-1 sm:w-auto"
         >
-          {locale === 'ta' ? 'இன்று' : 'Today'}
-        </Button>
-        <Button
-          size="sm"
-          variant={preset === 'last7' ? 'primary' : 'outline'}
-          onClick={() => applyPreset('last7')}
-        >
-          {locale === 'ta' ? 'கடந்த 7 நாட்கள்' : 'Last 7 Days'}
-        </Button>
-        <Button
-          size="sm"
-          variant={preset === 'thisMonth' ? 'primary' : 'outline'}
-          onClick={() => applyPreset('thisMonth')}
-        >
-          {locale === 'ta' ? 'இந்த மாதம்' : 'This Month'}
-        </Button>
+          {(
+            [
+              { id: 'today', label: locale === 'ta' ? 'இன்று' : 'Today' },
+              { id: 'last7', label: locale === 'ta' ? '7 நாட்கள்' : '7 days' },
+              { id: 'thisMonth', label: locale === 'ta' ? 'இந்த மாதம்' : 'This month' },
+            ] as const
+          ).map(({ id, label }) => {
+            const active = preset === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => applyPreset(id)}
+                className={`relative min-h-10 flex-1 rounded-lg px-3.5 text-xs font-bold whitespace-nowrap transition-colors duration-[120ms] sm:flex-none ${
+                  active
+                    ? 'text-foreground'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="kb-report-preset"
+                    transition={{ duration: 0.16, ease: 'easeOut' }}
+                    className="absolute inset-0 rounded-lg border border-border bg-card shadow-sm"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10">{label}</span>
+              </button>
+            );
+          })}
+        </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
-          <Calendar className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+        <div className="flex w-full flex-wrap items-center gap-1.5 rounded-xl border border-border bg-card p-1 sm:w-auto">
+          <button
+            type="button"
+            onClick={() => stepDates(-1)}
+            aria-label={locale === 'ta' ? 'முந்தைய நாள்' : 'Previous day'}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-transparent text-muted-foreground transition-colors duration-[110ms] hover:border-border hover:bg-secondary hover:text-foreground active:scale-[0.96]"
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <Calendar className="hidden h-4 w-4 shrink-0 text-primary sm:inline-block" aria-hidden="true" />
           <Input
             type="date"
             value={fromDate}
@@ -241,10 +283,10 @@ export function ReportsPage() {
               setPreset('custom');
               setFromDate(e.target.value);
             }}
-            className="min-h-10 w-auto px-2.5 text-xs tabular-nums"
+            className="min-h-9 min-w-0 flex-1 border-border bg-secondary/60 px-2 text-xs font-semibold tabular-nums hover:border-primary/50 focus-visible:border-primary sm:w-34 sm:flex-none"
             aria-label="From date"
           />
-          <span className="text-xs text-muted-foreground">–</span>
+          <span className="text-xs font-semibold text-muted-foreground">–</span>
           <Input
             type="date"
             value={toDate}
@@ -252,9 +294,17 @@ export function ReportsPage() {
               setPreset('custom');
               setToDate(e.target.value);
             }}
-            className="min-h-10 w-auto px-2.5 text-xs tabular-nums"
+            className="min-h-9 min-w-0 flex-1 border-border bg-secondary/60 px-2 text-xs font-semibold tabular-nums hover:border-primary/50 focus-visible:border-primary sm:w-34 sm:flex-none"
             aria-label="To date"
           />
+          <button
+            type="button"
+            onClick={() => stepDates(1)}
+            aria-label={locale === 'ta' ? 'அடுத்த நாள்' : 'Next day'}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-transparent text-muted-foreground transition-colors duration-[110ms] hover:border-border hover:bg-secondary hover:text-foreground active:scale-[0.96]"
+          >
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
       </div>
 
@@ -269,16 +319,25 @@ export function ReportsPage() {
           {locale === 'ta' ? 'அறிக்கை கணக்கிடப்படுகிறது...' : 'Calculating report...'}
         </p>
       ) : report ? (
-        <>
+        <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={`${preset}:${fromDate}:${toDate}`}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.16, ease: 'easeOut' }}
+          className="flex flex-col gap-4"
+        >
           {/* KPI cards */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <section className="rounded-lg border border-border bg-card p-3.5">
               <div className="text-xs font-semibold uppercase text-muted-foreground">
                 {locale === 'ta' ? 'நிகர விற்பனை' : 'Net sales'}
               </div>
-              <div className="mt-1 text-2xl font-extrabold text-primary tabular-nums">
-                {formatPaise(report.net_sales_paise)}
-              </div>
+              <SlidingTotal
+                value={formatPaise(report.net_sales_paise)}
+                className="mt-1 block text-2xl font-extrabold text-primary tabular-nums"
+              />
               <div className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
                 {locale === 'ta' ? 'மொத்தம்' : 'Gross'}: {formatPaise(report.gross_sales_paise)}
               </div>
@@ -288,9 +347,10 @@ export function ReportsPage() {
               <div className="text-xs font-semibold uppercase text-muted-foreground">
                 {locale === 'ta' ? 'பில்கள்' : 'Bills'}
               </div>
-              <div className="mt-1 text-2xl font-extrabold tabular-nums">
-                {report.bill_count}
-              </div>
+              <SlidingTotal
+                value={String(report.bill_count)}
+                className="mt-1 block text-2xl font-extrabold tabular-nums"
+              />
               <div className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
                 {report.void_bill_count > 0
                   ? `${report.void_bill_count} ${locale === 'ta' ? 'ரத்து' : 'void excluded'}`
@@ -304,9 +364,10 @@ export function ReportsPage() {
               <div className="text-xs font-semibold uppercase text-muted-foreground">
                 {locale === 'ta' ? 'தள்ளுபடி' : 'Discounts'}
               </div>
-              <div className="mt-1 text-2xl font-extrabold tabular-nums">
-                {formatPaise(report.discounts_paise)}
-              </div>
+              <SlidingTotal
+                value={formatPaise(report.discounts_paise)}
+                className="mt-1 block text-2xl font-extrabold tabular-nums"
+              />
               <div className="mt-0.5 text-[11px] text-muted-foreground">
                 {locale === 'ta' ? 'பில் தள்ளுபடி மொத்தம்' : 'Bill-level discounts'}
               </div>
@@ -316,13 +377,12 @@ export function ReportsPage() {
               <div className="text-xs font-semibold uppercase text-muted-foreground">
                 {locale === 'ta' ? 'மதிப்பிடப்பட்ட லாபம்' : 'Est. profit'}
               </div>
-              <div
-                className={`mt-1 text-2xl font-extrabold tabular-nums ${
+              <SlidingTotal
+                value={formatPaise(report.estimated_profit.profit_paise)}
+                className={`mt-1 block text-2xl font-extrabold tabular-nums ${
                   report.estimated_profit.profit_paise >= 0 ? 'text-kb-ok' : 'text-kb-due'
                 }`}
-              >
-                {formatPaise(report.estimated_profit.profit_paise)}
-              </div>
+              />
               <div className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
                 {locale === 'ta' ? 'அடக்க விலை' : 'Cost'}:{' '}
                 {formatPaise(report.estimated_profit.total_cost_paise)}
@@ -469,7 +529,8 @@ export function ReportsPage() {
           <Suspense fallback={null}>
             <SalesInsightsPanel />
           </Suspense>
-        </>
+        </motion.div>
+        </AnimatePresence>
       ) : null}
     </div>
     </PullToRefresh>

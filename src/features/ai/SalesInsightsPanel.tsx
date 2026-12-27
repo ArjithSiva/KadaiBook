@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { motion } from 'motion/react';
 import { BarChart3, Sparkles } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useI18n } from '@/i18n/useI18n';
@@ -200,7 +201,7 @@ export function SalesInsightsPanel() {
               </p>
             ) : (
               <div className="flex flex-col gap-2.5">
-                {comparison.items.slice(0, 8).map((item) => {
+                {comparison.items.slice(0, 8).map((item, idx) => {
                   const widths = computeBarWidths(
                     item.rev_a_paise,
                     item.rev_b_paise,
@@ -224,17 +225,19 @@ export function SalesInsightsPanel() {
                       </div>
                       <div className="flex flex-col gap-1">
                         <div className="h-2 w-full overflow-hidden rounded-sm bg-secondary">
-                          <div
-                            className="h-full bg-muted-foreground/50 transition-[width] duration-[120ms]"
-                            style={{ width: `${widths.aPct}%` }}
+                          <motion.div
+                            initial={{ width: 0 }}
+                            animate={{ width: `${widths.aPct}%` }}
+                            transition={{ duration: 0.18, delay: idx * 0.025, ease: 'easeOut' }}
+                            className="h-full bg-muted-foreground/50"
                           />
                         </div>
                         <div className="h-2 w-full overflow-hidden rounded-sm bg-secondary">
-                          <div
-                            className={`h-full transition-[width] duration-[120ms] ${
-                              isGain ? 'bg-primary' : 'bg-kb-due'
-                            }`}
-                            style={{ width: `${widths.bPct}%` }}
+                          <motion.div
+                            initial={{ width: 0 }}
+                            animate={{ width: `${widths.bPct}%` }}
+                            transition={{ duration: 0.18, delay: idx * 0.025 + 0.03, ease: 'easeOut' }}
+                            className={`h-full ${isGain ? 'bg-primary' : 'bg-kb-due'}`}
                           />
                         </div>
                       </div>

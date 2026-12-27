@@ -3,18 +3,9 @@ import { Navigate, useNavigate } from 'react-router';
 import { AlertCircle, Store } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { useI18n } from '@/i18n/useI18n';
-import { getSupabaseClient } from '@/lib/supabase';
+import { createShopWithDetails, toShopSlug } from '@/lib/shopOnboarding';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-
-function toSlug(input: string): string {
-  return input
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60);
-}
 
 export function SetupPage() {
   const { user, membership, loading, refreshShop, signOut } = useAuth();
@@ -39,15 +30,15 @@ export function SetupPage() {
 
   const handleNameChange = (val: string) => {
     setName(val);
-    if (!slug || slug === toSlug(name)) {
-      setSlug(toSlug(val));
+    if (!slug || slug === toShopSlug(name)) {
+      setSlug(toShopSlug(val));
     }
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    const cleanSlug = toSlug(slug || name);
+    const cleanSlug = toShopSlug(slug || name);
     if (name.trim().length < 2) {
       setError('Shop name is required.');
       return;
@@ -59,27 +50,14 @@ export function SetupPage() {
 
     setSubmitting(true);
     try {
-      const supabase = getSupabaseClient();
-      const { data: createdShop, error: rpcErr } = await supabase.rpc(
-        'create_shop_with_owner',
-        {
-          p_name: name.trim(),
-          p_slug: cleanSlug,
-          ...(upiId.trim() ? { p_upi_id: upiId.trim() } : {}),
-          p_language: language,
-        }
-      );
-      if (rpcErr) throw rpcErr;
-
-      if (createdShop && (phone.trim() || address.trim())) {
-        await supabase
-          .from('shops')
-          .update({
-            phone: phone.trim() || null,
-            address: address.trim() || null,
-          })
-          .eq('id', createdShop.id);
-      }
+      await createShopWithDetails({
+        name,
+        slug: cleanSlug,
+        upiId,
+        phone,
+        address,
+        language,
+      });
 
       await refreshShop();
       navigate('/billing', { replace: true });
@@ -128,7 +106,7 @@ export function SetupPage() {
               placeholder="sri-lakshmi-stores"
             />
             <span className="text-xs font-normal text-muted-foreground">
-              Public page link: /s/{toSlug(slug || name) || 'your-shop'}
+              Public page link: /s/{toShopSlug(slug || name) || 'your-shop'}
             </span>
           </label>
 
