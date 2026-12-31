@@ -14,6 +14,13 @@ import {
 import { readSoundEnabled, setSoundEnabled, sound } from '@/lib/sound';
 import { getDeviceCode, setDeviceCode } from '@/lib/device';
 import { getSupabaseClient } from '@/lib/supabase';
+import {
+  BackupError,
+  buildBackupFilename,
+  downloadJson,
+  exportShopBackup,
+  serializeBackupSnapshot,
+} from '@/lib/backup';
 import { buildCsv, downloadCsv, paiseToCsvRupees } from '@/lib/csv';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -63,6 +70,44 @@ export function SettingsPage() {
   const [staffUserId, setStaffUserId] = useState('');
   const [staffMsg, setStaffMsg] = useState<string | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
+  const [backingUp, setBackingUp] = useState(false);
+
+  // Reset export/backup feedback whenever the active shop changes.
+  useEffect(() => {
+    setExporting(null);
+    setBackingUp(false);
+    setMessage(null);
+    setError(null);
+  }, [shop?.id]);
+
+  const handleFullBackup = async () => {
+    if (!shop || !isOwner) return;
+    setBackingUp(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const supabase = getSupabaseClient();
+      const snapshot = await exportShopBackup(supabase, shop.id, shop.name);
+      const totalRows = Object.values(snapshot.row_counts).reduce((sum, n) => sum + n, 0);
+      const json = serializeBackupSnapshot(snapshot);
+      downloadJson(buildBackupFilename(shop.slug, snapshot.exported_at), json);
+      setMessage(t.backup.successMessage.replace('{count}', String(totalRows)));
+    } catch (err) {
+      if (err instanceof BackupError) {
+        if (err.code === 'offline') {
+          setError(t.backup.offlineError);
+        } else if (err.code === 'isolation_violation') {
+          setError(t.backup.isolationError);
+        } else {
+          setError(t.backup.failedError.replace('{table}', err.table ?? 'data'));
+        }
+      } else {
+        setError(t.backup.failedError.replace('{table}', 'data'));
+      }
+    } finally {
+      setBackingUp(false);
+    }
+  };
 
   const handleExportCsv = async (
     kind: 'products' | 'bills' | 'customers' | 'purchases'
@@ -596,7 +641,7 @@ export function SettingsPage() {
             <Button
               variant="outline"
               size="sm"
-              disabled={exporting !== null}
+              disabled={exporting !== null || backingUp}
               onClick={() => void handleExportCsv('products')}
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -605,7 +650,7 @@ export function SettingsPage() {
             <Button
               variant="outline"
               size="sm"
-              disabled={exporting !== null}
+              disabled={exporting !== null || backingUp}
               onClick={() => void handleExportCsv('bills')}
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -614,7 +659,7 @@ export function SettingsPage() {
             <Button
               variant="outline"
               size="sm"
-              disabled={exporting !== null}
+              disabled={exporting !== null || backingUp}
               onClick={() => void handleExportCsv('customers')}
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -623,12 +668,31 @@ export function SettingsPage() {
             <Button
               variant="outline"
               size="sm"
-              disabled={exporting !== null}
+              disabled={exporting !== null || backingUp}
               onClick={() => void handleExportCsv('purchases')}
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               {exporting === 'purchases' ? '...' : 'Purchases'}
             </Button>
+          </div>
+
+          <div className="mt-4 flex flex-col gap-2 border-t border-border pt-3">
+            <div className="flex items-center gap-2">
+              <Database className="h-4 w-4 text-primary" aria-hidden="true" />
+              <h3 className="m-0 text-xs font-bold">{t.backup.sectionTitle}</h3>
+            </div>
+            <p className="m-0 text-xs text-muted-foreground">{t.backup.sectionBody}</p>
+            <div>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={backingUp || exporting !== null}
+                onClick={() => void handleFullBackup()}
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{backingUp ? t.backup.downloading : t.backup.downloadButton}</span>
+              </Button>
+            </div>
           </div>
         </section>
       )}

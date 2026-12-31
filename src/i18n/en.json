@@ -268,5 +268,15 @@
     "copyButton": "Copy text",
     "copiedButton": "Copied",
     "defaultOccasion": "Special Offer"
+  },
+  "backup": {
+    "sectionTitle": "Full Shop Backup (JSON · Owner only)",
+    "sectionBody": "Downloads all 14 shop tables (products, costs, bills, line items, payments, stock moves, customers, credit ledger, suppliers, purchases, and members) as a single versioned JSON snapshot. Never includes auth passwords or API keys.",
+    "downloadButton": "Download full backup (JSON)",
+    "downloading": "Preparing backup...",
+    "successMessage": "Downloaded full backup ({count} rows across 14 tables).",
+    "offlineError": "You are offline. Reconnect to download a complete shop backup — partial exports are blocked.",
+    "isolationError": "Backup aborted for safety: detected a record outside this shop.",
+    "failedError": "Backup failed while loading {table}. No file was downloaded."
   }
 }

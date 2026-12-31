@@ -40,6 +40,12 @@ Living engineering handbook: project info, design direction, decisions, change l
 | 2026-12-25 | Retire `src/preview/*` after extracting tokens | Clean slate for Shared Shell and Phase 1. |
 
 ## Change log
+- **2026-12-31 — Backup Phase B1 (Owner-Only Full Per-Shop JSON Backup, awaiting review):**
+  - Audited `src/lib/database.types.ts`: confirmed 14 shop-scoped tables (`shops`, `members`, `products`, `product_costs`, `customers`, `bills`, `bill_items`, `payments`, `stock_moves`, `credit_entries`, `suppliers`, `purchases`, `purchase_items`, `supplier_payments`); no `day_closes` table exists (computed via RPC).
+  - Added `src/lib/backup.ts` (`kadaibook-backup-v1`): deterministic `.order(...)` + `.range(from, to)` pagination, fail-closed offline/error handling, cross-shop row isolation assertion, `row_counts` metadata, and exact integer-paise JSON serialization.
+  - Wired owner-only **Download full backup (JSON)** button into `src/features/settings/SettingsPage.tsx` (shop-switch feedback reset, existing 4 CSV exports untouched) with EN/TA `backup` i18n namespace.
+  - Added `tests/unit/backup.test.ts` (14-table audit, `>1,000` row pagination, offline/error fail-closed abort, isolation violation guard, integer-paise round-trip).
+  - Planned next (Phase B2, pending approval): nightly encrypted `pg_dump` (version-matched) via Supabase IPv4 Session Pooler → private Cloudflare R2 bucket.
 - **2026-12-31 — Sales Insights Release (Supabase Migration, Edge Function & Live RLS Verified):**
   - Pushed `supabase/migrations/20261231000001_insights_breakdown.sql` (`public.get_sales_insights_comparison`) to production project `aylxoyvzjfjzmvumicdi`.
   - Deployed updated `supabase/functions/sales-insights/index.ts` Edge Function to production.
@@ -181,4 +187,6 @@ Living engineering handbook: project info, design direction, decisions, change l
 - `tests/unit/insights.test.ts` — unit tests for Sales Insights math, edge cases, low-data, stock-outs, and reconciliation
 - `tests/unit/multiStoreIsolation.test.ts` — per-shop IndexedDB naming and outbox isolation tests
 - `tests/rls/isolation.test.ts` — live Supabase RLS isolation tests (`post_bill`, `void_bill`, `product_costs`, `get_public_shop`)
+- `src/lib/backup.ts` — owner-only paginated, fail-closed per-shop JSON backup engine (`kadaibook-backup-v1`, all 14 tables)
+- `tests/unit/backup.test.ts` — unit tests for backup pagination, fail-closed abort, paise fidelity, and single-shop isolation
 - `wrangler.jsonc` — Cloudflare Workers Static Assets SPA config

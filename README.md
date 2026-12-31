@@ -21,6 +21,8 @@ Billing, stock, and customer credit (kadan) PWA for small shops in Tamil Nadu, p
   - Phase 2: Added `Overview` / `Insights` tab switcher in `/reports` (`ReportsPage.tsx`), lazy-loaded `InsightsTab.tsx` with pure CSS horizontal grouped bar chart, Day/Week/Month presets, 5 instant offline-first deterministic ready-made questions (EN & TA), per-shop Dexie v3 `cachedInsights` snapshots with graceful partial-cache notices, optional Groq `sales-insights` narration, 100% EN/TA i18n parity, and uniform `1px` KPI card borders.
   - Phase 3: Polished `OfferDraftPage` (`/offers`) with offline per-shop Dexie catalog fallback (active products only), shop-switch state reset, pure `buildLocalOfferDraft()` with strict public-field-only projection (never exposes cost/stock/customer data), full EN/TA `offers` i18n parity, Copy + Share + `wa.me` actions, removed unused `SalesInsightsPanel.tsx`, and extended `tests/unit/ai-parsers.test.ts`.
   - Phase 4: Extended `tests/unit/multiStoreIsolation.test.ts` (`cachedInsights` per-shop isolation for identical mode/range, `LEGACY_DB_NAME` untouched, active offline catalog isolation) and `tests/rls/isolation.test.ts` (owner-only denial checks + live exact-paise reconciliation between `get_sales_insights_comparison` and `get_shop_report` with discounts & voids).
+- **Backup Phase B1 (Local, ready for review):**
+  - Added owner-only full per-shop JSON backup snapshot (`src/lib/backup.ts`, `kadaibook-backup-v1`) covering all 14 shop-scoped tables with deterministic pagination (`>1,000` rows), fail-closed error/offline handling, cross-shop row assertion, exact integer-paise fidelity, and EN/TA i18n parity in `/settings` (existing 4 CSV exports untouched).
 
 ## Scripts
 

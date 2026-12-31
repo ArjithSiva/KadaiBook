@@ -59,7 +59,13 @@ Completed release steps (verified 2026-12-31 against `aylxoyvzjfjzmvumicdi`):
 1. `npx supabase db push --remote --yes` — **done**, applied `supabase/migrations/20261231000001_insights_breakdown.sql` (`public.get_sales_insights_comparison`).
 2. `npx supabase functions deploy sales-insights --yes` — **done**, deployed updated `supabase/functions/sales-insights/index.ts`.
 3. `npm run test:rls` — **passed** (`tests/rls/isolation.test.ts` 1/1) against production.
-4. Commit & push `main` — triggers Cloudflare Workers Static Assets deploy (`https://kadaibook.sec24ci016.workers.dev`).
+4. Commit & push `main` — triggers Cloudflare Workers Static Assets deploy (`https://kadaibook.sec24ci016.workers.dev`). **Verified live** for commit `3574a96` (`index-DHgtBxgV.js`, `index-C9jrLSnu.css`, `OfferDraftPage-BcHE7x9H.js`, `ReportsPage-DOCQL0Jo.js`, `InsightsTab-C6zevcUz.js` HTTP `200`, precached in `sw.js`).
+
+## 5. Backups & Pre-Launch Safety (Option C — Hybrid)
+
+- **Phase B1 (Done locally, awaiting review):** Owner-only in-app **Download full backup (JSON)** in `/settings` (`src/lib/backup.ts`, schema `kadaibook-backup-v1`). Exports all 14 shop-scoped tables with deterministic pagination, fail-closed offline/error abort, and zero auth credentials or secrets.
+- **Phase B2 (Planned — pending approval):** Automated nightly encrypted `pg_dump` (matching server Postgres major version) over **Supabase IPv4 Session Pooler** stored in a private **Cloudflare R2** bucket (`age` encrypted; credentials stored strictly in GitHub Actions Secrets, never in Git).
+- **Phase B3 (Planned):** Restore verification drill into blank Postgres checking row counts, ledger sums, `relrowsecurity = true`, and cross-shop isolation.
 
 Note: `OfferDraftPage` (`/offers`) works offline via per-shop Dexie catalog + local `buildLocalOfferDraft()` (optional Groq `offer-draft` Edge Function unchanged).
 
