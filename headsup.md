@@ -40,7 +40,10 @@ Living engineering handbook: project info, design direction, decisions, change l
 | 2026-12-25 | Retire `src/preview/*` after extracting tokens | Clean slate for Shared Shell and Phase 1. |
 
 ## Change log
-- **2026-12-31 — Backup Phase B3 (Restore Verification Script & Runbook, awaiting review):**
+- **2026-12-31 — Backup Cleanup (Nightly schedule disabled until production launch):**
+  - Removed active `schedule` trigger from `.github/workflows/supabase-backup.yml` (kept `workflow_dispatch` only) so it will not fail nightly while no R2/age secrets exist.
+  - Marked automated Cloudflare R2 backups (Phase B2) and `scripts/verify-restore.ps1` (Phase B3) as optional/deferred for future production use; current project backups rely on the in-app owner JSON/CSV exports (Phase B1).
+- **2026-12-31 — Backup Phase B3 (Restore Verification Script & Runbook, committed & pushed as `5f2db87`):**
   - Created `scripts/verify-restore.ps1` (fail-closed guard blocking `aylxoyvzjfjzmvumicdi`, SHA-256 verify, `age -d` decrypt with `finally` cleanup, `pg_restore`, 14-table existence + row counts, `relrowsecurity = true`, `product_costs` policy check, and both ledger invariants).
   - Updated `deployment.md` with step-by-step Restore Runbook (RPO ≤ 24 h, RTO < 1 h, `auth.users` / `members.user_id` remapping) and quarterly drill checklist.
 - **2026-12-31 — Backup Phase B2 (Hardened & Pushed on `main`):**
@@ -195,6 +198,6 @@ Living engineering handbook: project info, design direction, decisions, change l
 - `tests/rls/isolation.test.ts` — live Supabase RLS isolation tests (`post_bill`, `void_bill`, `product_costs`, `get_public_shop`)
 - `src/lib/backup.ts` — owner-only paginated, fail-closed per-shop JSON backup engine (`kadaibook-backup-v1`, all 14 tables)
 - `tests/unit/backup.test.ts` — unit tests for backup pagination, fail-closed abort, paise fidelity, and single-shop isolation
-- `.github/workflows/supabase-backup.yml` — nightly encrypted `pg_dump` (PG 17) → private Cloudflare R2 backup workflow (hardened & pushed on `main`)
-- `scripts/verify-restore.ps1` — fail-closed restore verification drill script (Phase B3, pending review)
+- `.github/workflows/supabase-backup.yml` — manual `workflow_dispatch` encrypted `pg_dump` (PG 17) → private Cloudflare R2 workflow (nightly schedule disabled / deferred until production launch)
+- `scripts/verify-restore.ps1` — fail-closed restore verification drill script (optional / deferred until production launch)
 - `wrangler.jsonc` — Cloudflare Workers Static Assets SPA config

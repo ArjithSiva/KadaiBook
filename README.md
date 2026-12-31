@@ -21,12 +21,10 @@ Billing, stock, and customer credit (kadan) PWA for small shops in Tamil Nadu, p
   - Phase 2: Added `Overview` / `Insights` tab switcher in `/reports` (`ReportsPage.tsx`), lazy-loaded `InsightsTab.tsx` with pure CSS horizontal grouped bar chart, Day/Week/Month presets, 5 instant offline-first deterministic ready-made questions (EN & TA), per-shop Dexie v3 `cachedInsights` snapshots with graceful partial-cache notices, optional Groq `sales-insights` narration, 100% EN/TA i18n parity, and uniform `1px` KPI card borders.
   - Phase 3: Polished `OfferDraftPage` (`/offers`) with offline per-shop Dexie catalog fallback (active products only), shop-switch state reset, pure `buildLocalOfferDraft()` with strict public-field-only projection (never exposes cost/stock/customer data), full EN/TA `offers` i18n parity, Copy + Share + `wa.me` actions, removed unused `SalesInsightsPanel.tsx`, and extended `tests/unit/ai-parsers.test.ts`.
   - Phase 4: Extended `tests/unit/multiStoreIsolation.test.ts` (`cachedInsights` per-shop isolation for identical mode/range, `LEGACY_DB_NAME` untouched, active offline catalog isolation) and `tests/rls/isolation.test.ts` (owner-only denial checks + live exact-paise reconciliation between `get_sales_insights_comparison` and `get_shop_report` with discounts & voids).
-- **Backup Phase B1 (Pushed on `main`):**
-  - Added owner-only full per-shop JSON backup snapshot (`src/lib/backup.ts`, `kadaibook-backup-v1`) covering all 14 shop-scoped tables with deterministic pagination (`>1,000` rows), fail-closed error/offline handling, cross-shop row assertion, exact integer-paise fidelity, and EN/TA i18n parity in `/settings` (existing 4 CSV exports untouched).
-- **Backup Phase B2 (Pushed on `main`):**
-  - Added hardened `.github/workflows/supabase-backup.yml` for nightly (`02:00 IST`) and manual encrypted `pg_dump` (PG 17) backups to private Cloudflare R2 via Supabase IPv4 Session Pooler (`age` encrypted + `.sha256` manifest; zero secrets in Git). See `deployment.md` for required secret names and one-time setup checklist.
-- **Backup Phase B3 (Local, ready for review):**
-  - Added `scripts/verify-restore.ps1` (blocks production ref `aylxoyvzjfjzmvumicdi`, verifies SHA-256, decrypts with `age`, restores to non-prod Postgres, checks all 14 tables, RLS flags, `product_costs` policies, and ledger invariants) plus the Restore Runbook and quarterly drill checklist in `deployment.md`.
+- **Backup Phase B1 (Pushed on `main`, active):**
+  - Added owner-only full per-shop JSON backup snapshot (`src/lib/backup.ts`, `kadaibook-backup-v1`) covering all 14 shop-scoped tables with deterministic pagination (`>1,000` rows), fail-closed error/offline handling, cross-shop row assertion, exact integer-paise fidelity, and EN/TA i18n parity in `/settings` (existing 4 CSV exports untouched). **Current project backups rely on these in-app owner JSON/CSV exports.**
+- **Backup Phases B2 & B3 (Optional / deferred until production launch):**
+  - `.github/workflows/supabase-backup.yml` (manual `workflow_dispatch` only; nightly schedule disabled so it won't fail without secrets) and `scripts/verify-restore.ps1` (with Restore Runbook in `deployment.md`) are kept ready for future production use once real shops onboard and Cloudflare R2 / `age` secrets are configured.
 
 ## Scripts
 

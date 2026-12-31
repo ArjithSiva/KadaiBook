@@ -2,9 +2,10 @@ name: Nightly Supabase Encrypted Backup
 
 on:
   workflow_dispatch:
-  schedule:
-    # 20:30 UTC daily = 02:00 IST daily
-    - cron: "30 20 * * *"
+  # Nightly schedule disabled until real shop data is onboarded in production.
+  # Re-enable when R2 bucket, age keypair, and GitHub Actions secrets are configured:
+  # schedule:
+  #   - cron: "30 20 * * *" # 20:30 UTC daily = 02:00 IST daily
 
 permissions: {}
 
