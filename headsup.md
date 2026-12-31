@@ -40,7 +40,10 @@ Living engineering handbook: project info, design direction, decisions, change l
 | 2026-12-25 | Retire `src/preview/*` after extracting tokens | Clean slate for Shared Shell and Phase 1. |
 
 ## Change log
-- **2026-12-31 — Backup Phase B1 (Owner-Only Full Per-Shop JSON Backup, awaiting review):**
+- **2026-12-31 — Backup Phase B2 (Nightly Encrypted Postgres Backup Workflow, awaiting review):**
+  - Added `.github/workflows/supabase-backup.yml` (`workflow_dispatch` + nightly `30 20 * * *` UTC / `02:00 IST`) installing `postgresql-client-17` (PGDG) + `age`, running `pg_dump --schema=public --format=custom --no-owner --no-privileges` over Supabase IPv4 Session Pooler, failing loudly if `< 1024` bytes, encrypting with `age` public key, writing `.sha256`, uploading to private Cloudflare R2 (`daily/YYYY-MM-DD/`, plus `monthly/YYYY-MM/` on the 1st), and cleaning up temp files via `if: always()`.
+  - Documented required GitHub Actions secret names (`SUPABASE_DB_URL`, `BACKUP_AGE_PUBLIC_KEY`, `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`), one-time R2/age/pooler setup checklist, and `members.user_id` restore mapping in `deployment.md`.
+- **2026-12-31 — Backup Phase B1 (Owner-Only Full Per-Shop JSON Backup, pushed on `main`):**
   - Audited `src/lib/database.types.ts`: confirmed 14 shop-scoped tables (`shops`, `members`, `products`, `product_costs`, `customers`, `bills`, `bill_items`, `payments`, `stock_moves`, `credit_entries`, `suppliers`, `purchases`, `purchase_items`, `supplier_payments`); no `day_closes` table exists (computed via RPC).
   - Added `src/lib/backup.ts` (`kadaibook-backup-v1`): deterministic `.order(...)` + `.range(from, to)` pagination, fail-closed offline/error handling, cross-shop row isolation assertion, `row_counts` metadata, and exact integer-paise JSON serialization.
   - Wired owner-only **Download full backup (JSON)** button into `src/features/settings/SettingsPage.tsx` (shop-switch feedback reset, existing 4 CSV exports untouched) with EN/TA `backup` i18n namespace.
@@ -189,4 +192,5 @@ Living engineering handbook: project info, design direction, decisions, change l
 - `tests/rls/isolation.test.ts` — live Supabase RLS isolation tests (`post_bill`, `void_bill`, `product_costs`, `get_public_shop`)
 - `src/lib/backup.ts` — owner-only paginated, fail-closed per-shop JSON backup engine (`kadaibook-backup-v1`, all 14 tables)
 - `tests/unit/backup.test.ts` — unit tests for backup pagination, fail-closed abort, paise fidelity, and single-shop isolation
+- `.github/workflows/supabase-backup.yml` — nightly encrypted `pg_dump` (PG 17) → private Cloudflare R2 backup workflow (Phase B2, pending review)
 - `wrangler.jsonc` — Cloudflare Workers Static Assets SPA config

@@ -1,0 +1,143 @@
+name: Nightly Supabase Encrypted Backup
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 20:30 UTC daily = 02:00 IST daily
+    - cron: "30 20 * * *"
+
+permissions: {}
+
+concurrency:
+  group: supabase-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Encrypted pg_dump to private Cloudflare R2
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Validate required secrets
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_AGE_PUBLIC_KEY: ${{ secrets.BACKUP_AGE_PUBLIC_KEY }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          for var in SUPABASE_DB_URL BACKUP_AGE_PUBLIC_KEY R2_ENDPOINT R2_BUCKET R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY; do
+            if [ -z "${!var:-}" ]; then
+              echo "::error::Missing required GitHub Actions secret: ${var}"
+              exit 1
+            fi
+          done
+          echo "All required backup secrets are present."
+
+      - name: Install PostgreSQL 17 client (PGDG) and age
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ca-certificates curl postgresql-common age
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+          /usr/lib/postgresql/17/bin/pg_dump --version
+          age --version
+          aws --version
+
+      - name: Dump public schema via pg_dump
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          DATE_UTC="$(date -u +%Y-%m-%d)"
+          MONTH_UTC="$(date -u +%Y-%m)"
+          DAY_OF_MONTH="$(date -u +%d)"
+          ARCHIVE_NAME="kadaibook-public-${DATE_UTC}.dump"
+          DUMP_FILE="${RUNNER_TEMP}/${ARCHIVE_NAME}"
+          ENC_FILE="${DUMP_FILE}.age"
+          SHA_FILE="${ENC_FILE}.sha256"
+
+          echo "DATE_UTC=${DATE_UTC}" >> "$GITHUB_ENV"
+          echo "MONTH_UTC=${MONTH_UTC}" >> "$GITHUB_ENV"
+          echo "DAY_OF_MONTH=${DAY_OF_MONTH}" >> "$GITHUB_ENV"
+          echo "DUMP_FILE=${DUMP_FILE}" >> "$GITHUB_ENV"
+          echo "ENC_FILE=${ENC_FILE}" >> "$GITHUB_ENV"
+          echo "SHA_FILE=${SHA_FILE}" >> "$GITHUB_ENV"
+
+          /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" \
+            --schema=public \
+            --format=custom \
+            --no-owner \
+            --no-privileges \
+            --file="$DUMP_FILE"
+
+          if [ ! -f "$DUMP_FILE" ]; then
+            echo "::error::Dump file was not created."
+            exit 1
+          fi
+
+          DUMP_BYTES="$(stat -c%s "$DUMP_FILE")"
+          echo "Unencrypted dump size: ${DUMP_BYTES} bytes"
+          if [ "$DUMP_BYTES" -lt 1024 ]; then
+            echo "::error::Dump file is suspiciously small (${DUMP_BYTES} bytes < 1024 bytes). Aborting."
+            exit 1
+          fi
+
+      - name: Encrypt dump with age and compute SHA-256 checksum
+        env:
+          BACKUP_AGE_PUBLIC_KEY: ${{ secrets.BACKUP_AGE_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          age -r "$BACKUP_AGE_PUBLIC_KEY" -o "$ENC_FILE" "$DUMP_FILE"
+          rm -f "$DUMP_FILE"
+          (cd "$RUNNER_TEMP" && sha256sum "$(basename "$ENC_FILE")" > "$SHA_FILE")
+          echo "Encrypted archive size: $(stat -c%s "$ENC_FILE") bytes"
+          echo "SHA-256 manifest:"
+          cat "$SHA_FILE"
+
+      - name: Upload encrypted archive and checksum to private Cloudflare R2
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          set -euo pipefail
+          ENC_BASE="$(basename "$ENC_FILE")"
+          SHA_BASE="$(basename "$SHA_FILE")"
+          DAILY_PREFIX="s3://${R2_BUCKET}/daily/${DATE_UTC}"
+
+          aws s3 cp "$ENC_FILE" "${DAILY_PREFIX}/${ENC_BASE}" \
+            --endpoint-url "$R2_ENDPOINT" \
+            --only-show-errors
+          aws s3 cp "$SHA_FILE" "${DAILY_PREFIX}/${SHA_BASE}" \
+            --endpoint-url "$R2_ENDPOINT" \
+            --only-show-errors
+
+          echo "Uploaded daily backup to ${DAILY_PREFIX}/"
+
+          if [ "$DAY_OF_MONTH" = "01" ]; then
+            MONTHLY_PREFIX="s3://${R2_BUCKET}/monthly/${MONTH_UTC}"
+            aws s3 cp "${DAILY_PREFIX}/${ENC_BASE}" "${MONTHLY_PREFIX}/${ENC_BASE}" \
+              --endpoint-url "$R2_ENDPOINT" \
+              --only-show-errors
+            aws s3 cp "${DAILY_PREFIX}/${SHA_BASE}" "${MONTHLY_PREFIX}/${SHA_BASE}" \
+              --endpoint-url "$R2_ENDPOINT" \
+              --only-show-errors
+            echo "Copied monthly snapshot to ${MONTHLY_PREFIX}/"
+          fi
+
+      - name: Clean up temporary backup files
+        if: always()
+        run: |
+          rm -f "${RUNNER_TEMP}"/kadaibook-public-*.dump \
+                "${RUNNER_TEMP}"/kadaibook-public-*.dump.age \
+                "${RUNNER_TEMP}"/kadaibook-public-*.dump.age.sha256
+          echo "Temporary backup files removed."

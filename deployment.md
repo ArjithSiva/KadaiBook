@@ -63,9 +63,38 @@ Completed release steps (verified 2026-12-31 against `aylxoyvzjfjzmvumicdi`):
 
 ## 5. Backups & Pre-Launch Safety (Option C — Hybrid)
 
-- **Phase B1 (Done locally, awaiting review):** Owner-only in-app **Download full backup (JSON)** in `/settings` (`src/lib/backup.ts`, schema `kadaibook-backup-v1`). Exports all 14 shop-scoped tables with deterministic pagination, fail-closed offline/error abort, and zero auth credentials or secrets.
-- **Phase B2 (Planned — pending approval):** Automated nightly encrypted `pg_dump` (matching server Postgres major version) over **Supabase IPv4 Session Pooler** stored in a private **Cloudflare R2** bucket (`age` encrypted; credentials stored strictly in GitHub Actions Secrets, never in Git).
+- **Phase B1 (Committed & pushed on `main`):** Owner-only in-app **Download full backup (JSON)** in `/settings` (`src/lib/backup.ts`, schema `kadaibook-backup-v1`). Exports all 14 shop-scoped tables with deterministic pagination, fail-closed offline/error abort, and zero auth credentials or secrets.
+- **Phase B2 (Local workflow ready for review):** `.github/workflows/supabase-backup.yml` runs nightly at `02:00 IST` (`30 20 * * *` UTC) and supports manual `workflow_dispatch`. It installs PostgreSQL 17 client from PGDG, dumps `--schema=public --format=custom --no-owner --no-privileges`, fails loudly if `< 1024` bytes, encrypts with `age` (public key only in CI), writes a `.sha256` checksum, uploads to private **Cloudflare R2** (`daily/YYYY-MM-DD/`, plus `monthly/YYYY-MM/` on the 1st), and cleans up temp files under `if: always()`.
 - **Phase B3 (Planned):** Restore verification drill into blank Postgres checking row counts, ledger sums, `relrowsecurity = true`, and cross-shop isolation.
+
+### GitHub Actions Secrets required for Phase B2 (names only — never commit values)
+Set these under **GitHub repo → Settings → Secrets and variables → Actions**:
+- `SUPABASE_DB_URL` — Supabase **IPv4 Session Pooler** Postgres connection URI (with `?sslmode=require`)
+- `BACKUP_AGE_PUBLIC_KEY` — `age` recipient public key (`age1...`) only; keep the private key strictly offline
+- `R2_ENDPOINT` — Cloudflare R2 S3 API endpoint (`https://<account-id>.r2.cloudflarestorage.com`)
+- `R2_BUCKET` — private Cloudflare R2 bucket name (e.g. `kadaibook-backups`)
+- `R2_ACCESS_KEY_ID` — R2 API token access key scoped **only** to that bucket (Object Read & Write)
+- `R2_SECRET_ACCESS_KEY` — R2 API token secret key
+
+### One-time setup checklist (Phase B2)
+1. **Create private Cloudflare R2 bucket:**
+   - Keep **Public access** disabled.
+   - Add a **Lifecycle rule**: delete objects with prefix `daily/` after **30 days** (keep `monthly/` longer, e.g. 365 days or manual pruning).
+   - Create an R2 API Token scoped strictly to that bucket (`Object Read & Write`) and save `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, and `R2_SECRET_ACCESS_KEY` in GitHub Secrets.
+2. **Generate an `age` keypair offline:**
+   ```bash
+   age-keygen -o kadaibook-backup.key
+   ```
+   - Put the printed **public key** (`age1...`) into GitHub Secret `BACKUP_AGE_PUBLIC_KEY`.
+   - Store `kadaibook-backup.key` (the **private key**) in at least **two** offline/password-manager locations. Never commit or upload it to GitHub.
+3. **Copy Supabase IPv4 Session Pooler URI:**
+   - In **Supabase Dashboard → Connect → Session pooler**, copy the IPv4-compatible URI (GitHub-hosted `ubuntu-latest` runners use IPv4) and save it as `SUPABASE_DB_URL`.
+4. **Test manually:**
+   - Run **Actions → Nightly Supabase Encrypted Backup → Run workflow** and confirm both `.dump.age` and `.sha256` appear under `daily/YYYY-MM-DD/` in R2.
+
+### Restore note (`public` schema & `members.user_id`)
+- The nightly dump backs up the full **`public`** schema (all 14 tables, views, RPC functions, grants/RLS definitions). It does **not** dump Supabase's internal `auth` schema.
+- When restoring into a **new** Supabase project (disaster recovery), `members.user_id` stores the UUID of each user from `auth.users`. Re-invite or recreate owner/staff accounts first and either preserve their original UUIDs via Admin API or remap `members.user_id` (and `created_by` / `voided_by` audit columns if desired) to the new Auth UUIDs before owners sign in.
 
 Note: `OfferDraftPage` (`/offers`) works offline via per-shop Dexie catalog + local `buildLocalOfferDraft()` (optional Groq `offer-draft` Edge Function unchanged).
 
