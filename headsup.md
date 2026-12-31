@@ -40,7 +40,10 @@ Living engineering handbook: project info, design direction, decisions, change l
 | 2026-12-25 | Retire `src/preview/*` after extracting tokens | Clean slate for Shared Shell and Phase 1. |
 
 ## Change log
-- **2026-12-31 — Backup Phase B2 (Nightly Encrypted Postgres Backup Workflow, awaiting review):**
+- **2026-12-31 — Backup Phase B3 (Restore Verification Script & Runbook, awaiting review):**
+  - Created `scripts/verify-restore.ps1` (fail-closed guard blocking `aylxoyvzjfjzmvumicdi`, SHA-256 verify, `age -d` decrypt with `finally` cleanup, `pg_restore`, 14-table existence + row counts, `relrowsecurity = true`, `product_costs` policy check, and both ledger invariants).
+  - Updated `deployment.md` with step-by-step Restore Runbook (RPO ≤ 24 h, RTO < 1 h, `auth.users` / `members.user_id` remapping) and quarterly drill checklist.
+- **2026-12-31 — Backup Phase B2 (Hardened & Pushed on `main`):**
   - Added `.github/workflows/supabase-backup.yml` (`workflow_dispatch` + nightly `30 20 * * *` UTC / `02:00 IST`) installing `postgresql-client-17` (PGDG) + `age`, running `pg_dump --schema=public --format=custom --no-owner --no-privileges` over Supabase IPv4 Session Pooler, failing loudly if `< 1024` bytes, encrypting with `age` public key, writing `.sha256`, uploading to private Cloudflare R2 (`daily/YYYY-MM-DD/`, plus `monthly/YYYY-MM/` on the 1st), and cleaning up temp files via `if: always()`.
   - Documented required GitHub Actions secret names (`SUPABASE_DB_URL`, `BACKUP_AGE_PUBLIC_KEY`, `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`), one-time R2/age/pooler setup checklist, and `members.user_id` restore mapping in `deployment.md`.
 - **2026-12-31 — Backup Phase B1 (Owner-Only Full Per-Shop JSON Backup, pushed on `main`):**
@@ -192,5 +195,6 @@ Living engineering handbook: project info, design direction, decisions, change l
 - `tests/rls/isolation.test.ts` — live Supabase RLS isolation tests (`post_bill`, `void_bill`, `product_costs`, `get_public_shop`)
 - `src/lib/backup.ts` — owner-only paginated, fail-closed per-shop JSON backup engine (`kadaibook-backup-v1`, all 14 tables)
 - `tests/unit/backup.test.ts` — unit tests for backup pagination, fail-closed abort, paise fidelity, and single-shop isolation
-- `.github/workflows/supabase-backup.yml` — nightly encrypted `pg_dump` (PG 17) → private Cloudflare R2 backup workflow (Phase B2, pending review)
+- `.github/workflows/supabase-backup.yml` — nightly encrypted `pg_dump` (PG 17) → private Cloudflare R2 backup workflow (hardened & pushed on `main`)
+- `scripts/verify-restore.ps1` — fail-closed restore verification drill script (Phase B3, pending review)
 - `wrangler.jsonc` — Cloudflare Workers Static Assets SPA config

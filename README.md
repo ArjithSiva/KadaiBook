@@ -23,8 +23,10 @@ Billing, stock, and customer credit (kadan) PWA for small shops in Tamil Nadu, p
   - Phase 4: Extended `tests/unit/multiStoreIsolation.test.ts` (`cachedInsights` per-shop isolation for identical mode/range, `LEGACY_DB_NAME` untouched, active offline catalog isolation) and `tests/rls/isolation.test.ts` (owner-only denial checks + live exact-paise reconciliation between `get_sales_insights_comparison` and `get_shop_report` with discounts & voids).
 - **Backup Phase B1 (Pushed on `main`):**
   - Added owner-only full per-shop JSON backup snapshot (`src/lib/backup.ts`, `kadaibook-backup-v1`) covering all 14 shop-scoped tables with deterministic pagination (`>1,000` rows), fail-closed error/offline handling, cross-shop row assertion, exact integer-paise fidelity, and EN/TA i18n parity in `/settings` (existing 4 CSV exports untouched).
-- **Backup Phase B2 (Local, ready for review):**
-  - Added `.github/workflows/supabase-backup.yml` for nightly (`02:00 IST`) and manual encrypted `pg_dump` (PG 17) backups to private Cloudflare R2 via Supabase IPv4 Session Pooler (`age` encrypted + `.sha256` manifest; zero secrets in Git). See `deployment.md` for required secret names and one-time setup checklist.
+- **Backup Phase B2 (Pushed on `main`):**
+  - Added hardened `.github/workflows/supabase-backup.yml` for nightly (`02:00 IST`) and manual encrypted `pg_dump` (PG 17) backups to private Cloudflare R2 via Supabase IPv4 Session Pooler (`age` encrypted + `.sha256` manifest; zero secrets in Git). See `deployment.md` for required secret names and one-time setup checklist.
+- **Backup Phase B3 (Local, ready for review):**
+  - Added `scripts/verify-restore.ps1` (blocks production ref `aylxoyvzjfjzmvumicdi`, verifies SHA-256, decrypts with `age`, restores to non-prod Postgres, checks all 14 tables, RLS flags, `product_costs` policies, and ledger invariants) plus the Restore Runbook and quarterly drill checklist in `deployment.md`.
 
 ## Scripts
 

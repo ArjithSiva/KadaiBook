@@ -64,8 +64,8 @@ Completed release steps (verified 2026-12-31 against `aylxoyvzjfjzmvumicdi`):
 ## 5. Backups & Pre-Launch Safety (Option C — Hybrid)
 
 - **Phase B1 (Committed & pushed on `main`):** Owner-only in-app **Download full backup (JSON)** in `/settings` (`src/lib/backup.ts`, schema `kadaibook-backup-v1`). Exports all 14 shop-scoped tables with deterministic pagination, fail-closed offline/error abort, and zero auth credentials or secrets.
-- **Phase B2 (Local workflow ready for review):** `.github/workflows/supabase-backup.yml` runs nightly at `02:00 IST` (`30 20 * * *` UTC) and supports manual `workflow_dispatch`. It installs PostgreSQL 17 client from PGDG, dumps `--schema=public --format=custom --no-owner --no-privileges`, fails loudly if `< 1024` bytes, encrypts with `age` (public key only in CI), writes a `.sha256` checksum, uploads to private **Cloudflare R2** (`daily/YYYY-MM-DD/`, plus `monthly/YYYY-MM/` on the 1st), and cleans up temp files under `if: always()`.
-- **Phase B3 (Planned):** Restore verification drill into blank Postgres checking row counts, ledger sums, `relrowsecurity = true`, and cross-shop isolation.
+- **Phase B2 (Committed & pushed on `main`):** `.github/workflows/supabase-backup.yml` runs nightly at `02:00 IST` (`30 20 * * *` UTC) and supports manual `workflow_dispatch`. Hardened with `permissions: {}`, `concurrency`, `AWS_DEFAULT_REGION=auto`, and AWS CLI v2 R2 checksum flags (`when_required`). Installs PostgreSQL 17 client from PGDG, dumps `--schema=public --format=custom --no-owner --no-privileges`, fails loudly if `< 1024` bytes, encrypts with `age` (public key only in CI), writes a `.sha256` checksum, uploads to private **Cloudflare R2** (`daily/YYYY-MM-DD/`, plus `monthly/YYYY-MM/` on the 1st), and cleans up temp files under `if: always()`.
+- **Phase B3 (Local script & runbook ready for review):** `scripts/verify-restore.ps1` verifies checksum, decrypts with offline `age` key, restores into a clean **non-production** Postgres DB (blocks `aylxoyvzjfjzmvumicdi` fail-closed), and asserts all 14 tables, `relrowsecurity = true`, `product_costs` policies, and ledger invariants.
 
 ### GitHub Actions Secrets required for Phase B2 (names only — never commit values)
 Set these under **GitHub repo → Settings → Secrets and variables → Actions**:
@@ -92,9 +92,33 @@ Set these under **GitHub repo → Settings → Secrets and variables → Actions
 4. **Test manually:**
    - Run **Actions → Nightly Supabase Encrypted Backup → Run workflow** and confirm both `.dump.age` and `.sha256` appear under `daily/YYYY-MM-DD/` in R2.
 
-### Restore note (`public` schema & `members.user_id`)
-- The nightly dump backs up the full **`public`** schema (all 14 tables, views, RPC functions, grants/RLS definitions). It does **not** dump Supabase's internal `auth` schema.
-- When restoring into a **new** Supabase project (disaster recovery), `members.user_id` stores the UUID of each user from `auth.users`. Re-invite or recreate owner/staff accounts first and either preserve their original UUIDs via Admin API or remap `members.user_id` (and `created_by` / `voided_by` audit columns if desired) to the new Auth UUIDs before owners sign in.
+### Restore Runbook (Disaster Recovery & RPO / RTO)
+- **Targets:**
+  - **RPO (max data loss):** ≤ 24 hours on nightly R2 backup (pair with Supabase Pro daily backups / optional PITR when real shops onboard).
+  - **RTO (recovery time):** < 1 hour to restore into a fresh Supabase project and re-point `VITE_SUPABASE_URL`.
+- **Step-by-step restore (to a clean staging or replacement project):**
+  1. Download `.dump.age` and `.sha256` from private R2 (`daily/YYYY-MM-DD/` or `monthly/YYYY-MM/`).
+  2. Retrieve the offline `kadaibook-backup.key` private identity key.
+  3. Run the verification drill against a **non-production** database first:
+     ```powershell
+     .\scripts\verify-restore.ps1 `
+       -EncryptedDumpPath .\kadaibook-public-YYYY-MM-DD.dump.age `
+       -ChecksumPath .\kadaibook-public-YYYY-MM-DD.dump.age.sha256 `
+       -IdentityKeyPath C:\safe\kadaibook-backup.key `
+       -TargetDbUrl "postgresql://postgres:postgres@127.0.0.1:5432/kadaibook_restore_drill"
+     ```
+  4. Recreate Auth users in the replacement Supabase project (`auth.users`). Because only the `public` schema is dumped:
+     - Either create users with their **original UUIDs** via Supabase Admin API, **or**
+     - Update `public.members.user_id` (and optionally `created_by` / `voided_by` audit columns) to map old Auth UUIDs → new Auth UUIDs.
+  5. Re-apply any least-privilege `GRANT`s if restoring to a brand-new Supabase project, then run `npm run test:rls` against the restored project before switching traffic.
+  6. Update `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` in Cloudflare Workers and redeploy if the project ref changed.
+
+### Quarterly Restore Drill Checklist
+- [ ] Download the latest `.dump.age` + `.sha256` from private R2.
+- [ ] Run `scripts/verify-restore.ps1` against a clean local/staging Postgres database.
+- [ ] Confirm all 14 tables exist, row counts match expectations, `relrowsecurity = true`, and both ledger invariants pass.
+- [ ] Record drill date, archive date, and result in `headsup.md`.
+- [ ] Confirm the offline `age` private key is still accessible in at least 2 safe locations.
 
 Note: `OfferDraftPage` (`/offers`) works offline via per-shop Dexie catalog + local `buildLocalOfferDraft()` (optional Groq `offer-draft` Edge Function unchanged).
 
