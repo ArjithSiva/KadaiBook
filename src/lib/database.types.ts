@@ -914,6 +914,17 @@ export type Database = {
         Returns: Json
       }
       get_public_shop: { Args: { p_slug: string }; Returns: Json }
+      get_sales_insights_comparison: {
+        Args: {
+          p_mode?: string
+          p_period_a_from: string
+          p_period_a_to: string
+          p_period_b_from: string
+          p_period_b_to: string
+          p_shop_id: string
+        }
+        Returns: Json
+      }
       get_shop_report: {
         Args: { p_from: string; p_shop_id: string; p_to: string }
         Returns: Json

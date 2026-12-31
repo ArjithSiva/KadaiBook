@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildLocalOfferDraft,
   buildOfferWhatsAppUrl,
   calcDeltaPercent,
   computeBarWidths,
@@ -88,5 +89,73 @@ describe('sales comparison chart math', () => {
     const url = buildOfferWhatsAppUrl('*Pongal Special*\nபொன்னி அரிசி ₹62');
     expect(url.startsWith('https://wa.me/?text=')).toBe(true);
     expect(decodeURIComponent(url.replace('https://wa.me/?text=', ''))).toContain('பொன்னி அரிசி');
+  });
+
+  it('builds EN, TA, and Bilingual local offer drafts with strict public-field-only projection', () => {
+    // Deliberately attach sensitive fields at runtime to confirm projection strips them
+    const unsafeProduct = {
+      id: 'p-rice',
+      name: 'Ponni Rice',
+      name_ta: 'பொன்னி அரிசி',
+      unit: 'kg',
+      price_paise: 6200,
+      cost_paise: 4800,
+      stock_qty: 14,
+      customer_name: 'Secret Customer',
+      customer_phone: '9876543210',
+    };
+
+    const enDraft = buildLocalOfferDraft({
+      shop: {
+        name: 'Kaveri Stores',
+        slug: 'kaveri-stores',
+        hours: '7 AM - 9 PM',
+        address: 'Main Road, Madurai',
+        public_page_on: true,
+      },
+      occasion: 'Pongal Special',
+      language: 'en',
+      products: [unsafeProduct],
+      promoNote: 'Free delivery within 2 km',
+      origin: 'https://kadaibook.sec24ci016.workers.dev',
+    });
+
+    expect(enDraft).toContain('Ponni Rice: ₹62/kg');
+    expect(enDraft).toContain('https://kadaibook.sec24ci016.workers.dev/s/kaveri-stores');
+    expect(enDraft).toContain('Free delivery within 2 km');
+    expect(enDraft).not.toContain('48');
+    expect(enDraft).not.toContain('cost');
+    expect(enDraft).not.toContain('14');
+    expect(enDraft).not.toContain('stock');
+    expect(enDraft).not.toContain('Secret Customer');
+    expect(enDraft).not.toContain('9876543210');
+
+    const taDraft = buildLocalOfferDraft({
+      shop: {
+        name: 'காவேரி ஸ்டோர்ஸ்',
+        slug: 'kaveri-stores',
+        hours: '7 AM - 9 PM',
+        public_page_on: false,
+      },
+      occasion: 'பொங்கல் சிறப்பு',
+      language: 'ta',
+      products: [unsafeProduct],
+      origin: 'https://kadaibook.sec24ci016.workers.dev',
+    });
+
+    expect(taDraft).toContain('பொன்னி அரிசி: ₹62/kg');
+    expect(taDraft).toContain('நேரம்: 7 AM - 9 PM');
+    expect(taDraft).not.toContain('/s/kaveri-stores');
+
+    const biDraft = buildLocalOfferDraft({
+      shop: { name: 'Kaveri Stores', slug: 'kaveri-stores', public_page_on: false },
+      occasion: 'Weekend Offer',
+      language: 'bilingual',
+      products: [unsafeProduct],
+      origin: 'https://kadaibook.sec24ci016.workers.dev',
+    });
+
+    expect(biDraft).toContain('பொன்னி அரிசி (Ponni Rice): ₹62/kg');
+    expect(biDraft).not.toContain('/s/kaveri-stores');
   });
 });

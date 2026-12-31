@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { normalizeQty } from './money';
+import { formatPaise, normalizeQty } from './money';
 
 // ---------------------------------------------------------------------------
 // 1. Supplier Bill OCR Draft (strict Zod validation & sanitization)
@@ -228,4 +228,82 @@ export const FESTIVAL_PRESETS = [
 
 export function buildOfferWhatsAppUrl(text: string): string {
   return `https://wa.me/?text=${encodeURIComponent(text.trim())}`;
+}
+
+export interface OfferDraftPublicShop {
+  name: string;
+  slug?: string | null;
+  hours?: string | null;
+  address?: string | null;
+  public_page_on?: boolean | null;
+}
+
+export interface OfferDraftPublicProduct {
+  id: string;
+  name: string;
+  name_ta: string;
+  unit: string;
+  price_paise: number;
+}
+
+/**
+ * Pure local offer draft builder with strict public-field-only projection.
+ * Accepts/projects only shop name, hours, address, public slug (when enabled),
+ * and product name/unit/selling price. Never reads or emits cost price,
+ * stock counts, profit margins, or customer data.
+ */
+export function buildLocalOfferDraft(params: {
+  shop: OfferDraftPublicShop;
+  occasion: string;
+  language: 'ta' | 'en' | 'bilingual';
+  products: readonly OfferDraftPublicProduct[];
+  promoNote?: string | undefined;
+  origin?: string | undefined;
+}): string {
+  const shopName = params.shop.name.trim() || 'KadaiBook Shop';
+  const occasion = params.occasion.trim() || 'Special Offer';
+  const promo = params.promoNote?.trim() ?? '';
+
+  const lines: string[] = [`*${shopName} — ${occasion}*`, ''];
+
+  for (const raw of params.products) {
+    // Explicit public-field projection
+    const nameEn = raw.name.trim();
+    const nameTa = raw.name_ta.trim();
+    const unit = raw.unit.trim();
+    const priceText = formatPaise(raw.price_paise);
+
+    if (params.language === 'ta') {
+      lines.push(`• ${nameTa || nameEn}: ${priceText}/${unit}`);
+    } else if (params.language === 'bilingual' && nameTa && nameTa !== nameEn) {
+      lines.push(`• ${nameTa} (${nameEn}): ${priceText}/${unit}`);
+    } else {
+      lines.push(`• ${nameEn}: ${priceText}/${unit}`);
+    }
+  }
+
+  if (promo) {
+    lines.push('', promo);
+  }
+
+  if (params.shop.hours?.trim()) {
+    const hoursLabel = params.language === 'ta' ? 'நேரம்' : 'Hours';
+    lines.push('', `${hoursLabel}: ${params.shop.hours.trim()}`);
+  }
+
+  if (params.shop.address?.trim()) {
+    lines.push(params.shop.address.trim());
+  }
+
+  if (
+    params.shop.public_page_on === true &&
+    params.shop.slug?.trim() &&
+    params.origin?.trim()
+  ) {
+    const cleanOrigin = params.origin.trim().replace(/\/$/, '');
+    const orderLabel = params.language === 'ta' ? 'ஆர்டர்' : 'Order';
+    lines.push('', `${orderLabel}: ${cleanOrigin}/s/${params.shop.slug.trim()}`);
+  }
+
+  return lines.join('\n');
 }

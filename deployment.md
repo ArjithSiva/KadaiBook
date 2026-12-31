@@ -53,7 +53,15 @@ Set these in Supabase Dashboard (or `npx supabase secrets set KEY=VALUE`). Never
    - `VITE_SUPABASE_PUBLISHABLE_KEY` = `sb_publishable_...`
 4. Deploy! Every subsequent `git push origin main` triggers an automatic build and deploy.
 
-## 4. Phase 4 & 5 Edge Function Deploy Commands (PowerShell)
+## 4. Phase 4, 5 & Insights SQL/Edge Function Commands (PowerShell)
+
+Completed release steps (verified 2026-12-31 against `aylxoyvzjfjzmvumicdi`):
+1. `npx supabase db push --remote --yes` — **done**, applied `supabase/migrations/20261231000001_insights_breakdown.sql` (`public.get_sales_insights_comparison`).
+2. `npx supabase functions deploy sales-insights --yes` — **done**, deployed updated `supabase/functions/sales-insights/index.ts`.
+3. `npm run test:rls` — **passed** (`tests/rls/isolation.test.ts` 1/1) against production.
+4. Commit & push `main` — triggers Cloudflare Workers Static Assets deploy (`https://kadaibook.sec24ci016.workers.dev`).
+
+Note: `OfferDraftPage` (`/offers`) works offline via per-shop Dexie catalog + local `buildLocalOfferDraft()` (optional Groq `offer-draft` Edge Function unchanged).
 
 ```powershell
 npx supabase functions deploy voice-asr

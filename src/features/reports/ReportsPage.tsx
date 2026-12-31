@@ -28,9 +28,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
-const SalesInsightsPanel = lazy(() =>
-  import('@/features/ai/SalesInsightsPanel').then((m) => ({
-    default: m.SalesInsightsPanel,
+const InsightsTab = lazy(() =>
+  import('@/features/reports/InsightsTab').then((m) => ({
+    default: m.InsightsTab,
   }))
 );
 
@@ -68,6 +68,8 @@ const REPORT_CARD_VARIANTS = {
 export function ReportsPage() {
   const { membership, isOwner, shop } = useAuth();
   const { t, locale } = useI18n();
+
+  const [activeTab, setActiveTab] = useState<'overview' | 'insights'>('overview');
 
   const initial = getPresetDateRange('today');
   const [preset, setPreset] = useState<ReportPreset>('today');
@@ -249,7 +251,75 @@ export function ReportsPage() {
         </div>
       )}
 
-      {/* Recessed segmented date presets + Plum & Copper date selector */}
+      {/* Overview / Insights segmented tab switcher (Option A) */}
+      <div
+        role="tablist"
+        aria-label={locale === 'ta' ? 'அறிக்கை பிரிவுகள்' : 'Report views'}
+        className="inline-flex w-full rounded-xl border border-border bg-secondary/80 p-1 sm:w-fit"
+      >
+        {(
+          [
+            { id: 'overview', label: t.insights.tabOverview },
+            { id: 'insights', label: t.insights.tabInsights },
+          ] as const
+        ).map(({ id, label }) => {
+          const active = activeTab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setActiveTab(id)}
+              className={`relative min-h-10 flex-1 rounded-lg px-4 text-xs font-bold whitespace-nowrap transition-colors duration-[120ms] sm:flex-none ${
+                active
+                  ? 'text-foreground'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {active && (
+                <motion.span
+                  layoutId="kb-report-tab"
+                  transition={{ duration: 0.15, ease: 'easeOut' }}
+                  className="absolute inset-0 rounded-lg border border-border bg-card shadow-sm"
+                  aria-hidden="true"
+                />
+              )}
+              <span className="relative z-10">{label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <AnimatePresence mode="wait">
+      {activeTab === 'insights' ? (
+        <motion.div
+          key="insights-tab"
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.14, ease: 'easeOut' }}
+        >
+          <Suspense
+            fallback={
+              <p className="m-0 py-10 text-center text-sm text-muted-foreground">
+                {t.insights.loading}
+              </p>
+            }
+          >
+            <InsightsTab />
+          </Suspense>
+        </motion.div>
+      ) : (
+        <motion.div
+          key="overview-tab"
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.14, ease: 'easeOut' }}
+          className="flex flex-col gap-4"
+        >
+      {/* Recessed segmented date presets + Warm Charcoal & Copper date selector */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div
           role="tablist"
@@ -353,11 +423,11 @@ export function ReportsPage() {
           exit="exit"
           className="flex flex-col gap-4"
         >
-          {/* KPI cards with distinct warm accent top strips & staggered popup choreography */}
+          {/* KPI cards with uniform 1px borders */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <motion.section
               variants={REPORT_CARD_VARIANTS}
-              className="rounded-lg border border-border border-t-2 border-t-primary bg-card p-3.5 shadow-sm"
+              className="rounded-lg border border-border bg-card p-3.5 shadow-sm"
             >
               <div className="text-xs font-semibold uppercase text-muted-foreground">
                 {locale === 'ta' ? 'நிகர விற்பனை' : 'Net sales'}
@@ -373,7 +443,7 @@ export function ReportsPage() {
 
             <motion.section
               variants={REPORT_CARD_VARIANTS}
-              className="rounded-lg border border-border border-t-2 border-t-kb-bronze bg-card p-3.5 shadow-sm"
+              className="rounded-lg border border-border bg-card p-3.5 shadow-sm"
             >
               <div className="text-xs font-semibold uppercase text-muted-foreground">
                 {locale === 'ta' ? 'பில்கள்' : 'Bills'}
@@ -393,7 +463,7 @@ export function ReportsPage() {
 
             <motion.section
               variants={REPORT_CARD_VARIANTS}
-              className="rounded-lg border border-border border-t-2 border-t-kb-due/75 bg-card p-3.5 shadow-sm"
+              className="rounded-lg border border-border bg-card p-3.5 shadow-sm"
             >
               <div className="text-xs font-semibold uppercase text-muted-foreground">
                 {locale === 'ta' ? 'தள்ளுபடி' : 'Discounts'}
@@ -409,7 +479,7 @@ export function ReportsPage() {
 
             <motion.section
               variants={REPORT_CARD_VARIANTS}
-              className="rounded-lg border border-border border-t-2 border-t-kb-gold bg-card p-3.5 shadow-sm"
+              className="rounded-lg border border-border bg-card p-3.5 shadow-sm"
             >
               <div className="text-xs font-semibold uppercase text-muted-foreground">
                 {locale === 'ta' ? 'மதிப்பிடப்பட்ட லாபம்' : 'Est. profit'}
@@ -575,14 +645,12 @@ export function ReportsPage() {
             </motion.section>
           </div>
 
-          <motion.div variants={REPORT_CARD_VARIANTS}>
-            <Suspense fallback={null}>
-              <SalesInsightsPanel />
-            </Suspense>
-          </motion.div>
         </motion.div>
         </AnimatePresence>
       ) : null}
+        </motion.div>
+      )}
+      </AnimatePresence>
     </div>
     </PullToRefresh>
   );

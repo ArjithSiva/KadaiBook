@@ -30,6 +30,7 @@ Deno.serve(async (req: Request) => {
     period_a_to?: string;
     period_b_from?: string;
     period_b_to?: string;
+    mode?: 'day' | 'week' | 'month' | 'custom';
     language?: 'en' | 'ta';
   };
   try {
@@ -58,15 +59,16 @@ Deno.serve(async (req: Request) => {
   });
   if (guard instanceof Response) return guard;
 
-  // Single source of truth: SQL RPC computes exact numbers
+  // Single source of truth: SQL RPC computes exact numbers (reconciles with get_shop_report)
   const { data: comparison, error: cmpErr } = await guard.supabase.rpc(
-    'compare_item_sales',
+    'get_sales_insights_comparison',
     {
       p_shop_id: body.shop_id,
       p_period_a_from: body.period_a_from,
       p_period_a_to: body.period_a_to,
       p_period_b_from: body.period_b_from,
       p_period_b_to: body.period_b_to,
+      p_mode: body.mode ?? 'week',
     }
   );
 
@@ -82,7 +84,8 @@ Deno.serve(async (req: Request) => {
   const systemPrompt = [
     'You are a practical retail assistant for a small shopkeeper in Tamil Nadu.',
     'Explain why sales went up or down using ONLY the exact SQL numbers provided in the user message.',
-    'Never invent numbers, percentages, or reasons not supported by the item breakdown.',
+    'Never invent numbers, percentages, or reasons not supported by the qty_effect_paise, price_effect_paise, discounts_paise, low_data, or stockout_items fields.',
+    'If low_data.is_low_data is true, explicitly state there is too little data for a confident trend.',
     'Convert paise to rupees (÷ 100) carefully when citing amounts (e.g. 12550 paise = ₹125.50).',
     'Keep the answer concise: 3-4 short bullet points plus 1 practical next step.',
     langInstruction,

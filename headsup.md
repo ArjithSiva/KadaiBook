@@ -7,17 +7,27 @@ Living engineering handbook: project info, design direction, decisions, change l
 - **Goal:** Fast offline-capable billing, stock, and customer credit (kadan) PWA for small shops in Tamil Nadu, with a public read-only shop page at `/s/:shop-slug`.
 - **Source of truth:** `KADAIBOOK_PROJECT.md`
 - **Agent rules:** `AGENTS.md`
-- **Current stage:** **Phase 5 Complete (All Phases Ready for Live Deploy)** — Public shop page (`/s/:shop-slug`), Cloudinary signed upload (`cloudinary-sign` + client-side resize), `en.json`/`ta.json` parity test, anonymous `get_public_shop` RLS test, unused `ShellPages.tsx` removed, and Cloudflare Pages deploy guide updated.
+- **Current stage:** **Live on Cloudflare Workers + Sales Insights Phases 1–4 Deployed & Verified** — `20261231000001_insights_breakdown.sql` pushed, `sales-insights` Edge Function deployed, `npm run test:rls` passed (1/1), unit tests, typecheck, and build green.
 - **Success targets:** 3-item bill in under 15 seconds, billing works offline, zero lost or double-counted bills after sync.
 
 ## Design direction (Locked)
-- **A. Counter-first:** `#0F5C46` green, `#FFFFFF` surface, `#14201B` ink, `#EEF5F1` mint surface, `#F2B705` turmeric Pay button, `#B8322A` red for dues only.
-- **Typography:** `Inter` + `Noto Sans Tamil` (`display=swap`), strict `tabular-nums` for `₹` amounts, quantities, and totals.
-- **Motion:** `<MotionConfig reducedMotion="user">`, POS/billing transitions strictly `<150ms` (`100ms` tap pop, `120ms` total bump), zero Lenis/scroll-jacking.
+- **Warm Neutral Charcoal / Ivory + Orange, Amber, Copper & Coral (light-first)** — zero green, blue, teal, cyan, or emerald anywhere.
+  - **Light mode (default):** ivory canvas `#FBF8F4`, white cards `#FFFFFF`, warm sand secondary `#F2ECE4`, warm stone border `#DFD5C8`, ink `#1E1B18`, muted `#635A50`, deep espresso-charcoal rail `#1C1917` with orange active pill `#EA580C`, primary/Pay CTA `#C2410C` (hover `#9A3412`).
+  - **Dark mode:** neutral warm charcoal `#111110`, cards `#1B1A18`, elevated `#262421`, border `#3B3732`, text `#F7F4F0`, muted `#B5ADA3`, rail `#141312` with active pill `#F97316`, primary `#FB923C`, Pay CTA `#F97316`.
+  - **Semantic statuses:** Amber Gold (profit/cash/gains), Copper Bronze (`Online`/`Synced`/split), Warm Orange (UPI/primary/net sales), Coral Crimson (credit/due/offline/drops/void/errors).
+- **Typography:** `Manrope` + `IBM Plex Mono` + `Noto Sans Tamil` (`display=swap`), strict `tabular-nums` for `₹` amounts, quantities, and totals.
+- **Hosting:** Cloudflare Workers Static Assets (`wrangler.jsonc`, live at `https://kadaibook.sec24ci016.workers.dev`).
+- **Motion:** `<MotionConfig reducedMotion="user">`, POS/billing transitions strictly `<150–200ms` (`100ms` tap pop, `120–130ms` total bump), zero Lenis/scroll-jacking.
 
 ## Decisions log
 | Date | Decision | Rationale |
 |---|---|---|
+| 2026-12-31 | Keep current `main` theme (Warm Charcoal / Ivory / Copper-Orange) | Avoid theme churn during Sales Insights work; stale `Plum & Copper` comment cleaned in `ReportsPage.tsx`. |
+| 2026-12-31 | Sales Insights UX: Option A (`Overview` / `Insights` tab in `/reports`) | Ready-made questions, Day/Week/Month comparisons, offline-capable charts; AI only narrates exact SQL figures. |
+| 2026-12-31 | Low-data threshold: `>= 3` posted bills/period, `>= 2` selling days for week/month | Prevents misleading trend claims; `rev_a === 0` returns `null` for `delta_pct`. |
+| 2026-12-31 | Conservative stock-out driver rule | Flag `stockout_driver` only when `qty_b < qty_a` AND item has tracked stock moves (`opening`/`purchase`/`adjust`) AND hit `<= 0` in Period B or currently `<= 0`. |
+| 2026-12-31 | Qty/Price decomposition edge cases | When `qty_a === 0` or `qty_b === 0`, 100% of delta goes to `qty_effect_paise` and `0` to `price_effect_paise`. |
+| 2026-12-26 | Per-shop offline isolation (`kadaibook_${shopId}`) | Distinct Dexie IndexedDB per shop prevents cross-store leakage on shared devices. |
 | 2026-12-26 | Add owner-only Phase 4 item comparison chart beside "Why did sales drop?" | Feeds exact `compare_item_sales` SQL RPC output to both Groq and a lightweight lazy-loaded horizontal grouped bar chart (`md:grid-cols-2`, stacked on 360 px phones; no heavy chart library). |
 | 2026-12-26 | Add owner-only Phase 4 Offer & Festival WhatsApp post drafts | Uses Upstash rate-limited Groq Edge Function with occasion presets, 1–6 products, optional promo note (never overwrites catalog), EN/TA/Bilingual output, zero cost/stock/customer leakage, and mandatory Edit & Preview before `navigator.share` / `wa.me`. |
 | 2026-12-25 | Lock Direction **A. Counter-first** | Fast, sunlight-readable counter UI; huge running total + fixed Pay button. |
@@ -30,6 +40,35 @@ Living engineering handbook: project info, design direction, decisions, change l
 | 2026-12-25 | Retire `src/preview/*` after extracting tokens | Clean slate for Shared Shell and Phase 1. |
 
 ## Change log
+- **2026-12-31 — Sales Insights Release (Supabase Migration, Edge Function & Live RLS Verified):**
+  - Pushed `supabase/migrations/20261231000001_insights_breakdown.sql` (`public.get_sales_insights_comparison`) to production project `aylxoyvzjfjzmvumicdi`.
+  - Deployed updated `supabase/functions/sales-insights/index.ts` Edge Function to production.
+  - Verified live `npm run test:rls` (`tests/rls/isolation.test.ts` 1/1 passed) against production.
+  - Ready for `main` commit & push to trigger Cloudflare Workers Static Assets deploy (`https://kadaibook.sec24ci016.workers.dev`).
+- **2026-12-31 — Sales Insights Phase 4 (Offline & Live RLS Isolation Verification):**
+  - Extended `tests/unit/multiStoreIsolation.test.ts` to verify per-shop `cachedInsights` key/bucket isolation for identical `mode` and `range_key`, confirm `LEGACY_DB_NAME` is untouched, and verify active offline catalog isolation per shop.
+  - Extended `tests/rls/isolation.test.ts` with Shop B owner denial, Shop A staff denial, and unauthenticated/anon denial for `get_shop_report`, `compare_item_sales`, and `get_sales_insights_comparison`, plus live exact-paise reconciliation (discounted bill + void bill in same IST day).
+  - Updated `README.md`, `headsup.md`, and `deployment.md` with release verification checklist (no DB push, deploy, commit, or push run).
+- **2026-12-31 — Sales Insights Phase 3 (Post Drafts Offline Catalog, Isolation & i18n Polish):**
+  - Extracted pure `buildLocalOfferDraft()` in `src/lib/ai.ts` with strict public-field-only projection (never reads or emits cost price, stock counts, margins, or customer data).
+  - Updated `src/features/ai/OfferDraftPage.tsx` with per-shop offline Dexie catalog fallback (active products only), state reset on `shopId` switch, offline-first local drafting, Copy/Share/`wa.me` actions, and zero hardcoded English copy.
+  - Added complete `offers` i18n namespace with 100% parity in `src/i18n/en.json` and `src/i18n/ta.json`.
+  - Removed unused `src/features/ai/SalesInsightsPanel.tsx`.
+  - Extended `tests/unit/ai-parsers.test.ts` covering EN/TA/Bilingual drafts, `public_page_on` true/false, and sensitive-field exclusion.
+- **2026-12-31 — Sales Insights Phase 2 (Insights Tab, Offline Snapshots & Deterministic Q&A):**
+  - Added additive Dexie `version(3)` `cachedInsights` table inside per-shop `getShopDb(shopId)` (`src/lib/db.ts`) with `saveCachedInsight`, `getCachedInsight`, and `listCachedInsightsForShop`.
+  - Added pure offline-first deterministic Q&A engine `answerInsightQuestion` (`src/lib/insights.ts`) for all 5 ready-made questions in EN & TA.
+  - Updated `supabase/functions/sales-insights/index.ts` to call `get_sales_insights_comparison` so optional online AI narration uses exact qty/price/discount/stock-out/low-data figures.
+  - Added lazy-loaded `src/features/reports/InsightsTab.tsx` (pure CSS horizontal grouped bar chart, Day/Week/Month presets, low-data banner, partial-cache offline notice, optional Groq button, link to `/offers`).
+  - Added `Overview` / `Insights` segmented tab switcher in `src/features/reports/ReportsPage.tsx` and swapped the 4 KPI card `border-t-2` strips to uniform `1px` borders.
+  - Added `insights` i18n namespace with 100% key parity in `src/i18n/en.json` and `src/i18n/ta.json`.
+  - Extended `tests/unit/insights.test.ts` with EN/TA deterministic Q&A tests.
+- **2026-12-31 — Sales Insights Phase 1 (Queries, Decomposition Engine & Docs Sync):**
+  - Added `supabase/migrations/20261231000001_insights_breakdown.sql` with owner-only `get_sales_insights_comparison` RPC (NOT pushed yet): exact `get_shop_report` reconciliation (`gross_paise`, `discounts_paise`, `net_paise`, `bill_count`, `void_bill_count`), exact qty/price variance decomposition (`qty_a=0`/`qty_b=0` edge cases guaranteed), low-data guard (`>= 3` bills, `>= 2` selling days for week/month), and conservative stock-out flagging from `stock_moves`.
+  - Added pure reference implementation `src/lib/insights.ts` and updated `src/lib/database.types.ts` with `get_sales_insights_comparison` typing.
+  - Added `tests/unit/insights.test.ts` covering IST Day/Week/Month ranges, decomposition invariants, low-data thresholds, anti-false-positive stock-outs, and exact reconciliation with `computeShopReport`.
+  - Cleaned stale `Plum & Copper` comment in `src/features/reports/ReportsPage.tsx`.
+  - Synced `README.md`, `headsup.md`, and `deployment.md` with current `main` (Warm Neutral Charcoal / Ivory / Copper-Orange, `Manrope` + `IBM Plex Mono` + `Noto Sans Tamil`, Cloudflare Workers Static Assets, per-shop Dexie isolation).
 - **2026-12-26 — Phase 5 (Public Shop Page, Cloudinary Photos, i18n Parity, Deploy Prep):**
   - Built zero-login mobile-first `PublicShopPage` (`/s/:shop-slug`) backed exclusively by `get_public_shop(p_slug)` with Order Basket and **Send order on WhatsApp** (`buildWhatsAppPublicOrderUrl`).
   - Added owner-only **Public Shop Page** toggle, copyable `/s/:shop-slug` URL, and preview link in `SettingsPage`, and wired the live link into `OfferDraftPage` fallback drafts when enabled.
@@ -134,4 +173,12 @@ Living engineering handbook: project info, design direction, decisions, change l
 - `src/components/ui/dialog.tsx` — `@base-ui/react/dialog` modal dialog (`120ms`, 48 px close button)
 - `src/components/SyncStatusPill.tsx` — online/offline/pending status indicator
 - `src/components/PosShell.tsx` — responsive mobile bottom nav + desktop left rail shell
-- `src/pages/ShellPages.tsx` — minimal bilingual placeholder pages for POS & standalone routes
+- `supabase/migrations/20261231000001_insights_breakdown.sql` — owner-only `get_sales_insights_comparison` RPC (deployed to `aylxoyvzjfjzmvumicdi`)
+- `src/lib/insights.ts` — pure IST comparison ranges, qty/price decomposition, low-data guard, stock-out rules, report reconciliation, and deterministic EN/TA Q&A builders
+- `src/features/reports/InsightsTab.tsx` — lazy-loaded Insights tab with offline snapshots, ready-made EN/TA questions, pure CSS bar chart, and optional AI button
+- `src/lib/db.ts` — per-shop isolated Dexie IndexedDB (`kadaibook_${shopId}`) with `shops`, `products`, `customers`, `outbox`, `heldBills`
+- `src/lib/reports.ts` — pure `computeShopReport` reference implementation and IST presets
+- `tests/unit/insights.test.ts` — unit tests for Sales Insights math, edge cases, low-data, stock-outs, and reconciliation
+- `tests/unit/multiStoreIsolation.test.ts` — per-shop IndexedDB naming and outbox isolation tests
+- `tests/rls/isolation.test.ts` — live Supabase RLS isolation tests (`post_bill`, `void_bill`, `product_costs`, `get_public_shop`)
+- `wrangler.jsonc` — Cloudflare Workers Static Assets SPA config

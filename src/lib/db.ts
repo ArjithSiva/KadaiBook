@@ -42,6 +42,32 @@ export interface HeldBillEntry {
   created_at: string;
 }
 
+export type CachedInsightMode = 'day' | 'week' | 'month' | 'custom';
+
+export interface CachedInsightEntry {
+  id: string; // `${shopId}:${mode}:${aFrom}:${aTo}:${bFrom}:${bTo}`
+  shop_id: string;
+  mode: CachedInsightMode;
+  range_key: string; // `${aFrom}:${aTo}:${bFrom}:${bTo}`
+  payload: unknown; // SalesInsightsComparison JSON snapshot
+  cached_at: string; // ISO timestamp
+}
+
+export function makeInsightCacheKey(
+  shopId: string,
+  mode: CachedInsightMode,
+  aFrom: string,
+  aTo: string,
+  bFrom: string,
+  bTo: string
+): { id: string; range_key: string } {
+  const range_key = `${aFrom}:${aTo}:${bFrom}:${bTo}`;
+  return {
+    id: `${shopId}:${mode}:${range_key}`,
+    range_key,
+  };
+}
+
 export const LEGACY_DB_NAME = 'kadaibook-offline-v1';
 
 /**
@@ -62,6 +88,7 @@ export class KadaiBookDB extends Dexie {
   customers!: Table<CachedCustomer, string>;
   outbox!: Table<OutboxEntry, string>;
   heldBills!: Table<HeldBillEntry, string>;
+  cachedInsights!: Table<CachedInsightEntry, string>;
 
   constructor(name: string = LEGACY_DB_NAME) {
     super(name);
@@ -78,6 +105,15 @@ export class KadaiBookDB extends Dexie {
       customers: 'id, shop_id, name',
       outbox: 'id, shop_id, kind, status, created_at',
       heldBills: 'id, shop_id, created_at',
+    });
+    // Additive v3 migration: per-shop offline insights snapshot cache.
+    this.version(3).stores({
+      shops: 'id, slug',
+      products: 'id, shop_id, name, barcode',
+      customers: 'id, shop_id, name',
+      outbox: 'id, shop_id, kind, status, created_at',
+      heldBills: 'id, shop_id, created_at',
+      cachedInsights: 'id, shop_id, mode, cached_at',
     });
   }
 }
@@ -163,4 +199,50 @@ export async function migrateLegacyDbForShop(shopId: string): Promise<void> {
   } catch {
     // Legacy DB may not exist on fresh browsers — safe to ignore.
   }
+}
+
+export async function saveCachedInsight(
+  shopId: string,
+  mode: CachedInsightMode,
+  aFrom: string,
+  aTo: string,
+  bFrom: string,
+  bTo: string,
+  payload: unknown
+): Promise<CachedInsightEntry> {
+  const db = getShopDb(shopId);
+  const { id, range_key } = makeInsightCacheKey(shopId, mode, aFrom, aTo, bFrom, bTo);
+  const entry: CachedInsightEntry = {
+    id,
+    shop_id: shopId,
+    mode,
+    range_key,
+    payload,
+    cached_at: new Date().toISOString(),
+  };
+  await db.cachedInsights.put(entry);
+  return entry;
+}
+
+export async function getCachedInsight(
+  shopId: string,
+  mode: CachedInsightMode,
+  aFrom: string,
+  aTo: string,
+  bFrom: string,
+  bTo: string
+): Promise<CachedInsightEntry | undefined> {
+  const db = getShopDb(shopId);
+  const { id } = makeInsightCacheKey(shopId, mode, aFrom, aTo, bFrom, bTo);
+  const row = await db.cachedInsights.get(id);
+  if (!row || row.shop_id !== shopId) return undefined;
+  return row;
+}
+
+export async function listCachedInsightsForShop(
+  shopId: string
+): Promise<CachedInsightEntry[]> {
+  const db = getShopDb(shopId);
+  const rows = await db.cachedInsights.where('shop_id').equals(shopId).toArray();
+  return rows.sort((a, b) => b.cached_at.localeCompare(a.cached_at));
 }

@@ -4,21 +4,23 @@ Billing, stock, and customer credit (kadan) PWA for small shops in Tamil Nadu, p
 
 `KADAIBOOK_PROJECT.md` is the source of truth. Engineering and UI guardrails live in `AGENTS.md`.
 
-## Current status: Phase 5 Complete (Ready for GitHub + Cloudflare Pages Deploy)
+## Current status: Live on Cloudflare Workers + Sales Insights Deployed & Verified
 
-- **Design direction:** **A. Counter-first** (`#0F5C46` green, `#FFFFFF` surface, `#14201B` ink, `#EEF5F1` mint surface, `#F2B705` turmeric Pay button, `#B8322A` red for dues only).
-- **Fonts:** `Inter` + `Noto Sans Tamil` (`display=swap`, strict `tabular-nums`).
+- **Design direction:** **Warm Neutral Charcoal / Ivory + Orange, Amber, Copper & Coral** (light-first, zero green/blue/teal/cyan/emerald).
+  - Light: `#FBF8F4` ivory canvas, `#FFFFFF` cards, `#1C1917` espresso rail, `#C2410C` primary/Pay CTA.
+  - Dark: `#111110` neutral charcoal canvas, `#1B1A18` cards, `#141312` rail, `#F97316` Pay CTA.
+- **Fonts:** `Manrope` + `IBM Plex Mono` + `Noto Sans Tamil` (`display=swap`, strict `tabular-nums`).
+- **Live URL:** `https://kadaibook.sec24ci016.workers.dev` (Cloudflare Workers Static Assets via `wrangler.jsonc`).
 - **Phase 1 (Supabase + Core POS):** Core schema, append-only ledgers, strict RLS + owner-only `product_costs`, `post_bill` / `void_bill` / `create_shop_with_owner` / `adjust_stock` RPCs, Auth (`/login`, `/setup`), Products CRUD (`/products`), fast online Billing (`/billing`), UPI QR, 58 mm print view (`/bill/:id/print`), and WhatsApp share.
-- **Phase 2 (Offline PWA + Credit + Day Close):** Installable PWA (`vite-plugin-pwa`), Dexie IndexedDB cache + idempotent outbox sync, Customer Credit Ledger (`/customers`, `/customers/:id`), and Day Close (`/day-close`).
+- **Phase 2 (Offline PWA + Credit + Day Close):** Installable PWA (`vite-plugin-pwa`), per-shop isolated Dexie IndexedDB (`kadaibook_${shopId}`) + idempotent outbox sync, held bills, Customer Credit Ledger (`/customers`, `/customers/:id`), and Day Close (`/day-close`).
 - **Phase 3 (Purchases, Reports, Barcode Scan, CSV Export, Reminders):** Owner-only Purchases & Supplier Dues (`/purchases`), Reports (`/reports`), lazy Camera Barcode Scanner, UTF-8 BOM CSV export (`/settings`), WhatsApp due reminders, and `owner-email` Resend Edge Function.
 - **Phase 4 (Version 2 AI — Edge Functions Only + Mandatory Confirm Screens):** `compare_item_sales` SQL RPC, Upstash-guarded Edge Functions (`voice-asr`, `bill-ocr`, `sales-insights`, `offer-draft`), lazy-loaded `VoiceBillSheet`, `BillPhotoDraftSheet`, `SalesInsightsPanel` + horizontal grouped bar chart, and owner-only `OfferDraftPage` (`/offers`).
-- **Phase 5 (Public Shop Page, Cloudinary Photos, Tamil Polish & Deploy Prep):**
-  - Zero-login public catalog at `/s/:shop-slug` (`src/features/public-shop/PublicShopPage.tsx`) backed exclusively by `get_public_shop(p_slug)` with customer Order Basket & **Send order on WhatsApp**.
-  - Owner-only **Public Shop Page** toggle, copyable link, and preview in `/settings`; live `/s/:shop-slug` link included in `OfferDraftPage` when enabled.
-  - Optional `cloudinary-sign` Edge Function (`supabase/functions/cloudinary-sign/index.ts`) + client-side 800 px JPEG resize/compression upload on `ProductsPage`.
-  - Removed unused `src/pages/ShellPages.tsx`.
-  - Added `tests/unit/i18n.test.ts` (100% `en.json`/`ta.json` key parity + WhatsApp public-order formatting) and extended `tests/rls/isolation.test.ts` with anonymous `get_public_shop` isolation checks.
-  - See [deployment.md](deployment.md) for exact GitHub + Cloudflare Pages & Edge Function deploy commands.
+- **Phase 5 (Public Shop Page, Cloudinary Photos, Tamil Polish & Deploy):** Zero-login public catalog at `/s/:shop-slug` (`get_public_shop`), owner-only public toggle in `/settings`, `cloudinary-sign` Edge Function, `en.json`/`ta.json` key parity test, anonymous `get_public_shop` RLS test, and Cloudflare Workers deploy config.
+- **Sales Insights — Phases 1–4 Deployed & Verified (Live on Supabase `aylxoyvzjfjzmvumicdi`):**
+  - Phase 1: Added owner-only `get_sales_insights_comparison` SQL RPC (`supabase/migrations/20261231000001_insights_breakdown.sql`), pure reference math engine (`src/lib/insights.ts`) with exact qty/price variance decomposition (`qty_a=0`/`qty_b=0` edge cases guaranteed), `get_shop_report` reconciliation, conservative stock-out flagging, low-data guard (`>= 3` bills, `>= 2` selling days for week/month), and unit tests (`tests/unit/insights.test.ts`).
+  - Phase 2: Added `Overview` / `Insights` tab switcher in `/reports` (`ReportsPage.tsx`), lazy-loaded `InsightsTab.tsx` with pure CSS horizontal grouped bar chart, Day/Week/Month presets, 5 instant offline-first deterministic ready-made questions (EN & TA), per-shop Dexie v3 `cachedInsights` snapshots with graceful partial-cache notices, optional Groq `sales-insights` narration, 100% EN/TA i18n parity, and uniform `1px` KPI card borders.
+  - Phase 3: Polished `OfferDraftPage` (`/offers`) with offline per-shop Dexie catalog fallback (active products only), shop-switch state reset, pure `buildLocalOfferDraft()` with strict public-field-only projection (never exposes cost/stock/customer data), full EN/TA `offers` i18n parity, Copy + Share + `wa.me` actions, removed unused `SalesInsightsPanel.tsx`, and extended `tests/unit/ai-parsers.test.ts`.
+  - Phase 4: Extended `tests/unit/multiStoreIsolation.test.ts` (`cachedInsights` per-shop isolation for identical mode/range, `LEGACY_DB_NAME` untouched, active offline catalog isolation) and `tests/rls/isolation.test.ts` (owner-only denial checks + live exact-paise reconciliation between `get_sales_insights_comparison` and `get_shop_report` with discounts & voids).
 
 ## Scripts
 

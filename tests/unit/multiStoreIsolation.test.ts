@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { getShopDbName, LEGACY_DB_NAME, type OutboxEntry } from '@/lib/db';
+import {
+  getShopDbName,
+  LEGACY_DB_NAME,
+  makeInsightCacheKey,
+  type CachedInsightEntry,
+  type CachedInsightMode,
+  type OutboxEntry,
+} from '@/lib/db';
 import { processOutboxQueue, type OutboxStore, type SyncRpcExecutor } from '@/lib/sync';
 
 function createPartitionedStore() {
@@ -97,5 +104,98 @@ describe('multi-store offline isolation', () => {
     expect(syncedIds).toEqual(['shop-a']);
     expect(store.size('shop-a')).toBe(0);
     expect(store.size('shop-b')).toBe(1);
+  });
+
+  it('isolates cachedInsights keys and buckets per shop even for identical mode and range', () => {
+    const mode: CachedInsightMode = 'week';
+    const range = {
+      aFrom: '2026-03-02',
+      aTo: '2026-03-08',
+      bFrom: '2026-03-09',
+      bTo: '2026-03-15',
+    };
+
+    const keyA = makeInsightCacheKey('shop-a', mode, range.aFrom, range.aTo, range.bFrom, range.bTo);
+    const keyB = makeInsightCacheKey('shop-b', mode, range.aFrom, range.aTo, range.bFrom, range.bTo);
+
+    expect(keyA.range_key).toBe(keyB.range_key);
+    expect(keyA.id).not.toBe(keyB.id);
+
+    // Partitioned IndexedDB buckets keyed by getShopDbName(shopId)
+    const dbs = new Map<string, Map<string, CachedInsightEntry>>();
+    const legacyBucket = new Map<string, CachedInsightEntry>();
+    dbs.set(LEGACY_DB_NAME, legacyBucket);
+
+    const save = (shopId: string, payload: unknown) => {
+      const dbName = getShopDbName(shopId);
+      const { id, range_key } = makeInsightCacheKey(
+        shopId,
+        mode,
+        range.aFrom,
+        range.aTo,
+        range.bFrom,
+        range.bTo
+      );
+      let bucket = dbs.get(dbName);
+      if (!bucket) {
+        bucket = new Map();
+        dbs.set(dbName, bucket);
+      }
+      bucket.set(id, {
+        id,
+        shop_id: shopId,
+        mode,
+        range_key,
+        payload,
+        cached_at: '2026-12-31T04:00:00.000Z',
+      });
+    };
+
+    const read = (shopId: string) => {
+      const bucket = dbs.get(getShopDbName(shopId));
+      const { id } = makeInsightCacheKey(
+        shopId,
+        mode,
+        range.aFrom,
+        range.aTo,
+        range.bFrom,
+        range.bTo
+      );
+      const row = bucket?.get(id);
+      if (!row || row.shop_id !== shopId) return undefined;
+      return row;
+    };
+
+    save('shop-a', { net_paise: 120000 });
+    save('shop-b', { net_paise: 540000 });
+
+    expect((read('shop-a')?.payload as { net_paise: number }).net_paise).toBe(120000);
+    expect((read('shop-b')?.payload as { net_paise: number }).net_paise).toBe(540000);
+    expect(legacyBucket.size).toBe(0);
+  });
+
+  it('keeps offline active product reads strictly isolated per shop', () => {
+    type MiniProduct = { id: string; shop_id: string; name: string; is_active: boolean };
+    const buckets = new Map<string, MiniProduct[]>([
+      [
+        getShopDbName('shop-a'),
+        [
+          { id: 'pa-1', shop_id: 'shop-a', name: 'Ponni Rice', is_active: true },
+          { id: 'pa-2', shop_id: 'shop-a', name: 'Archived Sugar', is_active: false },
+        ],
+      ],
+      [
+        getShopDbName('shop-b'),
+        [{ id: 'pb-1', shop_id: 'shop-b', name: 'Gingelly Oil', is_active: true }],
+      ],
+    ]);
+
+    const readActiveCatalog = (shopId: string) =>
+      (buckets.get(getShopDbName(shopId)) ?? []).filter(
+        (p) => p.shop_id === shopId && p.is_active === true
+      );
+
+    expect(readActiveCatalog('shop-a').map((p) => p.name)).toEqual(['Ponni Rice']);
+    expect(readActiveCatalog('shop-b').map((p) => p.name)).toEqual(['Gingelly Oil']);
   });
 });

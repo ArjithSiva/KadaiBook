@@ -231,6 +231,165 @@ describe.skipIf(!hasLiveEnv)('Supabase RLS isolation & post_bill/void_bill RPCs'
       expect(publicPayload.products[0]).not.toHaveProperty('cost_paise');
       expect(publicPayload.products[0]).not.toHaveProperty('stock_qty');
       expect(publicPayload.products[0]).not.toHaveProperty('low_stock');
+
+      // 6. Owner-only reports & sales insights isolation + exact reconciliation
+      const todayIst = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kolkata',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date());
+
+      // Post a discounted bill on Shop A (1.000 kg @ ₹60 = ₹60, discount ₹5 => net ₹55)
+      const discBillId = crypto.randomUUID();
+      const discPost = await clientA.rpc('post_bill', {
+        payload: {
+          id: discBillId,
+          shop_id: shopAId,
+          number: 'A-0002',
+          device_code: 'A',
+          customer_id: null,
+          discount_paise: 500,
+          billed_at: new Date().toISOString(),
+          items: [
+            {
+              id: crypto.randomUUID(),
+              product_id: prod!.id,
+              name_snapshot: 'Test Rice',
+              unit_snapshot: 'kg',
+              qty: 1,
+              price_paise: 6000,
+              line_total_paise: 6000,
+            },
+          ],
+          payments: [
+            {
+              id: crypto.randomUUID(),
+              mode: 'cash',
+              amount_paise: 5500,
+            },
+          ],
+        },
+      });
+      expect(discPost.error).toBeNull();
+
+      // Shop B owner MUST be denied Shop A reports & insights
+      const bReport = await clientB.rpc('get_shop_report', {
+        p_shop_id: shopAId,
+        p_from: todayIst,
+        p_to: todayIst,
+      });
+      expect(bReport.error).not.toBeNull();
+
+      const bCompare = await clientB.rpc('compare_item_sales', {
+        p_shop_id: shopAId,
+        p_period_a_from: todayIst,
+        p_period_a_to: todayIst,
+        p_period_b_from: todayIst,
+        p_period_b_to: todayIst,
+      });
+      expect(bCompare.error).not.toBeNull();
+
+      const bInsights = await clientB.rpc('get_sales_insights_comparison', {
+        p_shop_id: shopAId,
+        p_period_a_from: todayIst,
+        p_period_a_to: todayIst,
+        p_period_b_from: todayIst,
+        p_period_b_to: todayIst,
+        p_mode: 'day',
+      });
+      expect(bInsights.error).not.toBeNull();
+
+      // Shop A staff MUST be denied owner-only reports & insights
+      const staffReport = await clientStaffA.rpc('get_shop_report', {
+        p_shop_id: shopAId,
+        p_from: todayIst,
+        p_to: todayIst,
+      });
+      expect(staffReport.error).not.toBeNull();
+
+      const staffCompare = await clientStaffA.rpc('compare_item_sales', {
+        p_shop_id: shopAId,
+        p_period_a_from: todayIst,
+        p_period_a_to: todayIst,
+        p_period_b_from: todayIst,
+        p_period_b_to: todayIst,
+      });
+      expect(staffCompare.error).not.toBeNull();
+
+      const staffInsights = await clientStaffA.rpc('get_sales_insights_comparison', {
+        p_shop_id: shopAId,
+        p_period_a_from: todayIst,
+        p_period_a_to: todayIst,
+        p_period_b_from: todayIst,
+        p_period_b_to: todayIst,
+        p_mode: 'day',
+      });
+      expect(staffInsights.error).not.toBeNull();
+
+      // Unauthenticated / anon client MUST be denied
+      const anonReport = await anon.rpc('get_shop_report', {
+        p_shop_id: shopAId,
+        p_from: todayIst,
+        p_to: todayIst,
+      });
+      expect(anonReport.error).not.toBeNull();
+
+      const anonInsights = await anon.rpc('get_sales_insights_comparison', {
+        p_shop_id: shopAId,
+        p_period_a_from: todayIst,
+        p_period_a_to: todayIst,
+        p_period_b_from: todayIst,
+        p_period_b_to: todayIst,
+        p_mode: 'day',
+      });
+      expect(anonInsights.error).not.toBeNull();
+
+      // Exact paise reconciliation on Shop A (1 posted discounted bill + 1 void bill today)
+      const aReport = await clientA.rpc('get_shop_report', {
+        p_shop_id: shopAId,
+        p_from: todayIst,
+        p_to: todayIst,
+      });
+      expect(aReport.error).toBeNull();
+
+      const aInsights = await clientA.rpc('get_sales_insights_comparison', {
+        p_shop_id: shopAId,
+        p_period_a_from: todayIst,
+        p_period_a_to: todayIst,
+        p_period_b_from: todayIst,
+        p_period_b_to: todayIst,
+        p_mode: 'day',
+      });
+      expect(aInsights.error).toBeNull();
+
+      const rep = aReport.data as unknown as {
+        gross_sales_paise: number;
+        discounts_paise: number;
+        net_sales_paise: number;
+        bill_count: number;
+        void_bill_count: number;
+      };
+      const ins = aInsights.data as unknown as {
+        period_b: {
+          gross_paise: number;
+          discounts_paise: number;
+          net_paise: number;
+          bill_count: number;
+          void_bill_count: number;
+        };
+      };
+
+      expect(ins.period_b.gross_paise).toBe(rep.gross_sales_paise);
+      expect(ins.period_b.discounts_paise).toBe(rep.discounts_paise);
+      expect(ins.period_b.net_paise).toBe(rep.net_sales_paise);
+      expect(ins.period_b.bill_count).toBe(rep.bill_count);
+      expect(ins.period_b.void_bill_count).toBe(rep.void_bill_count);
+      expect(rep.bill_count).toBe(1);
+      expect(rep.void_bill_count).toBe(1);
+      expect(rep.gross_sales_paise).toBe(6000);
+      expect(rep.discounts_paise).toBe(500);
+      expect(rep.net_sales_paise).toBe(5500);
     } finally {
       await Promise.all([
         admin.auth.admin.deleteUser(uA.data.user!.id),
